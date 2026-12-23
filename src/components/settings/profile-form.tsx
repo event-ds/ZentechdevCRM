@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Loader2, Upload, Trash2, Mail, CircleAlert } from 'lucide-react';
 
 import { createClient } from '@/lib/supabase/client';
+import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
 import { mediaProxyUrl } from '@/lib/storage/media-ref';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,8 @@ export function ProfileForm() {
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [savedPhoneNumber, setSavedPhoneNumber] = useState('');
   const [pendingAvatar, setPendingAvatar] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [removeAvatar, setRemoveAvatar] = useState(false);
@@ -52,6 +55,15 @@ export function ProfileForm() {
     if (!profile) return;
     setFullName(profile.full_name ?? '');
     setEmail(profile.email ?? '');
+    // Phone lives in auth user metadata (set at signup for new users);
+    // existing users add it here so phone + password login works.
+    const metaPhone =
+      typeof user?.user_metadata?.phone_number === 'string'
+        ? user.user_metadata.phone_number
+        : '';
+    setPhoneNumber(metaPhone);
+    setSavedPhoneNumber(metaPhone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
   // Cleanup object URLs to avoid leaks.
@@ -113,6 +125,18 @@ export function ProfileForm() {
       toast.error(t('invalidEmail'));
       return;
     }
+    // Phone is optional here (existing users may not have one yet),
+    // but when given it must include the country code, same rule as
+    // signup. Stored normalized as +<digits> in auth metadata.
+    const trimmedPhone = phoneNumber.trim();
+    const normalizedPhone = trimmedPhone
+      ? parseInternationalPhone(trimmedPhone)
+      : null;
+    if (trimmedPhone && !normalizedPhone) {
+      toast.error(t('phoneInvalid'));
+      return;
+    }
+    const nextPhoneNumber = normalizedPhone ? `+${normalizedPhone}` : '';
 
     setSaving(true);
     try {
@@ -148,6 +172,33 @@ export function ProfileForm() {
         .eq('user_id', user.id);
       if (updateError) {
         throw new Error(t('saveFailed', { message: updateError.message }));
+      }
+
+      // Phone change goes to auth user metadata — that's what the
+      // phone-login route looks up. No OTP: the number is an
+      // unverified contact/login identifier, password still required.
+      // Clearing the field removes phone login for this account.
+      const savedPhoneDigits = parseInternationalPhone(savedPhoneNumber);
+      const phoneChanged =
+        (normalizedPhone ?? '') !== (savedPhoneDigits ?? '');
+      if (phoneChanged) {
+        const { error: phoneError } = await supabase.auth.updateUser({
+          data: {
+            ...user.user_metadata,
+            phone_number: nextPhoneNumber || null,
+          },
+        });
+        if (phoneError) {
+          toast.success(t('profileSaved'));
+          toast.error(
+            t('phoneChangeFailed', { message: phoneError.message }),
+          );
+          setSaving(false);
+          await refreshProfile();
+          return;
+        }
+        setPhoneNumber(nextPhoneNumber);
+        setSavedPhoneNumber(nextPhoneNumber);
       }
 
       // Email change goes through Supabase Auth, which emails a
@@ -190,10 +241,16 @@ export function ProfileForm() {
     }
   };
 
+  const phoneDirty =
+    (parseInternationalPhone(phoneNumber.trim()) ??
+      (phoneNumber.trim() ? 'invalid' : '')) !==
+    (parseInternationalPhone(savedPhoneNumber) ?? '');
+
   const dirty =
     !!profile &&
     (fullName.trim() !== (profile.full_name ?? '') ||
       email.trim().toLowerCase() !== (profile.email ?? '').toLowerCase() ||
+      phoneDirty ||
       pendingAvatar !== null ||
       removeAvatar);
 
@@ -301,6 +358,23 @@ export function ProfileForm() {
                 </span>
               </p>
             )}
+          </div>
+
+          {/* Phone — contact + phone-login identifier, no OTP */}
+          <div className="space-y-2">
+            <Label htmlFor="profile-phone" className="text-foreground">
+              {t('phone')}
+            </Label>
+            <Input
+              id="profile-phone"
+              type="tel"
+              autoComplete="tel"
+              value={phoneNumber}
+              onChange={(e) => setPhoneNumber(e.target.value)}
+              placeholder={t('phonePlaceholder')}
+              disabled={saving}
+            />
+            <p className="text-xs text-muted-foreground">{t('phoneHint')}</p>
           </div>
 
           {/* Read-only block */}
