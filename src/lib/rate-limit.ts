@@ -211,6 +211,16 @@ export const RATE_LIMITS = {
   whatsappHealth: { limit: 30, windowMs: 60_000 },
   whatsappMedia: { limit: 240, windowMs: 60_000 },
   automationTrigger: { limit: 30, windowMs: 60_000 },
+  /** Phone+password login attempts, per IP. 20/min is far above a
+   *  human retrying a typo'd password and bounds credential
+   *  stuffing from one address. */
+  phoneLoginIp: { limit: 20, windowMs: 60_000 },
+  /** Phone+password login attempts, per phone number (across IPs).
+   *  20 per 15 min slows distributed guessing against one account
+   *  while a legitimate owner who fat-fingers a few times is
+   *  unaffected. Trade-off: an attacker can exhaust a victim's
+   *  phone-login budget for the window — email login still works. */
+  phoneLoginPhone: { limit: 20, windowMs: 15 * 60_000 },
 } as const;
 
 /** Test-only helper. Clears the in-memory state so unit tests don't

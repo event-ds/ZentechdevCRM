@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
+import { parseInternationalPhone } from "@/lib/whatsapp/phone-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +41,7 @@ function SignupPageInner() {
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +52,16 @@ function SignupPageInner() {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    // Phone is collected as unverified contact info only — no OTP is
+    // sent and it is not a login credential. It is stored in the
+    // Supabase user's metadata (options.data.phone_number) in
+    // normalized +<country code><number> form.
+    const normalizedPhone = parseInternationalPhone(phoneNumber);
+    if (!normalizedPhone) {
+      setError(t("phoneInvalid"));
+      return;
+    }
 
     if (password !== confirmPassword) {
       setError(t("passwordsMismatch"));
@@ -84,6 +96,7 @@ function SignupPageInner() {
       options: {
         data: {
           full_name: fullName,
+          phone_number: `+${normalizedPhone}`,
         },
         emailRedirectTo,
       },
@@ -194,6 +207,23 @@ function SignupPageInner() {
                 required
                 className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
               />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="phoneNumber" className="text-muted-foreground">
+                {t("phoneLabel")}
+              </Label>
+              <Input
+                id="phoneNumber"
+                type="tel"
+                autoComplete="tel"
+                placeholder={t("phonePlaceholder")}
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                required
+                className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+              />
+              <p className="text-xs text-muted-foreground">{t("phoneHint")}</p>
             </div>
 
             <div className="flex flex-col gap-2">

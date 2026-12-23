@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
+import { parseInternationalPhone } from "@/lib/whatsapp/phone-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,7 +49,7 @@ function LoginPageInner() {
         ? t("linkInvalid")
         : null;
 
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -59,15 +60,77 @@ function LoginPageInner() {
     setError(null);
     setLoading(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    // One field, two paths: an identifier with "@" is an email and
+    // goes straight to Supabase. Anything else is treated as the
+    // phone number given at signup — unverified contact info, no
+    // OTP — and the server route resolves it to the account and
+    // verifies the password there (the email is never exposed).
+    const trimmed = identifier.trim();
+    if (trimmed.includes("@")) {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: trimmed,
+        password,
+      });
 
-    if (error) {
-      setError(error.message);
-      setLoading(false);
-      return;
+      if (error) {
+        setError(
+          error.message.toLowerCase().includes("email not confirmed")
+            ? t("emailNotConfirmed")
+            : t("invalidCredentials"),
+        );
+        setLoading(false);
+        return;
+      }
+    } else {
+      const digits = parseInternationalPhone(trimmed);
+      if (!digits) {
+        setError(t("invalidIdentifier"));
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const response = await fetch("/api/auth/phone-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: `+${digits}`, password }),
+        });
+
+        if (response.status === 429) {
+          setError(t("tooManyAttempts"));
+          setLoading(false);
+          return;
+        }
+        if (!response.ok) {
+          setError(t("invalidCredentials"));
+          setLoading(false);
+          return;
+        }
+
+        const tokens = (await response.json()) as {
+          access_token?: string;
+          refresh_token?: string;
+        };
+        if (!tokens.access_token || !tokens.refresh_token) {
+          setError(t("invalidCredentials"));
+          setLoading(false);
+          return;
+        }
+
+        const { error } = await supabase.auth.setSession({
+          access_token: tokens.access_token,
+          refresh_token: tokens.refresh_token,
+        });
+        if (error) {
+          setError(t("invalidCredentials"));
+          setLoading(false);
+          return;
+        }
+      } catch {
+        setError(t("invalidCredentials"));
+        setLoading(false);
+        return;
+      }
     }
 
     // Full-page navigation (not router.push) so the browser issues a
@@ -118,15 +181,16 @@ function LoginPageInner() {
             )}
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="email" className="text-muted-foreground">
-                {t('emailLabel')}
+              <Label htmlFor="identifier" className="text-muted-foreground">
+                {t('identifierLabel')}
               </Label>
               <Input
-                id="email"
-                type="email"
-                placeholder={t('emailPlaceholder')}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                id="identifier"
+                type="text"
+                autoComplete="username"
+                placeholder={t('identifierPlaceholder')}
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
                 required
                 className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
               />
