@@ -425,7 +425,7 @@ export async function loadMessages(
 // ---------------------------------------------------------------
 
 interface GraphErrorBody {
-  error?: { code?: number; type?: string };
+  error?: { code?: number; error_subcode?: number; type?: string };
   error_type?: string;
   code?: number;
 }
@@ -433,7 +433,8 @@ interface GraphErrorBody {
 function graphErrorCode(status: number, body: GraphErrorBody | null): string {
   const code = body?.error?.code ?? body?.code;
   if (code === 190) return "token_expired";
-  return `graph_${code ?? status}`;
+  const sub = body?.error?.error_subcode;
+  return `graph_${code ?? status}${sub ? `_${sub}` : ""}`;
 }
 
 function appSecretProof(token: string): string | null {
@@ -442,22 +443,33 @@ function appSecretProof(token: string): string | null {
   return createHmac("sha256", creds.appSecret).update(token).digest("hex");
 }
 
+type GraphAuthMode = "bearer-proof" | "param" | "bearer";
+
 async function graphGet(
   path: string,
   params: Record<string, string>,
-  token?: string
+  token?: string,
+  authMode: GraphAuthMode = "bearer-proof"
 ): Promise<Record<string, unknown>> {
   const url = new URL(`${IG_GRAPH_BASE}/${path}`);
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
   }
-  if (token) {
+  if (token && authMode === "param") {
+    // Meta's Unified Login guide passes access_token as a query
+    // param; some system-user edges reject Bearer+proof with
+    // graph error 1. Server-side only, never logged.
+    url.searchParams.set("access_token", token);
+  } else if (token && authMode === "bearer-proof") {
     const proof = appSecretProof(token);
     if (proof) url.searchParams.set("appsecret_proof", proof);
   }
   const res = await fetch(url, {
     cache: "no-store",
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    headers:
+      token && authMode !== "param"
+        ? { Authorization: `Bearer ${token}` }
+        : undefined,
   });
   const body = (await res.json().catch(() => null)) as
     (Record<string, unknown> & GraphErrorBody) | null;
@@ -573,80 +585,103 @@ export async function fetchInstagramProfile(
   preferredIgUserId: string | null
 ): Promise<InstagramProfile> {
   const accounts: AssignedInstagramAccount[] = [];
-  let after: string | undefined;
-  for (let page = 0; page < 20; page++) {
-    const body = await graphGet(
-      "me/assigned_instagram_accounts",
-      {
-        fields: "id,username",
-        ...(after ? { after } : {}),
-      },
-      token
-    );
-    const data = Array.isArray(body.data) ? body.data : [];
-    for (const entry of data as Record<string, unknown>[]) {
-      if (entry.id != null) {
-        accounts.push({
-          id: String(entry.id),
-          username:
-            typeof entry.username === "string" ? entry.username : null,
-        });
+  const seen = new Set<string>();
+  const add = (id: unknown, username: unknown) => {
+    if (id == null || seen.has(String(id))) return;
+    seen.add(String(id));
+    accounts.push({
+      id: String(id),
+      username: typeof username === "string" ? username : null,
+    });
+  };
+  const errors: string[] = [];
+  const modes: GraphAuthMode[] = ["param", "bearer", "bearer-proof"];
+
+  // 1) Documented edge. A graph_1 here must not abort discovery:
+  // try each auth variant, then fall through to other sources.
+  for (const mode of modes) {
+    if (accounts.length) break;
+    try {
+      let after: string | undefined;
+      for (let page = 0; page < 20; page++) {
+        const body = await graphGet(
+          "me/assigned_instagram_accounts",
+          { fields: "id,username", ...(after ? { after } : {}) },
+          token,
+          mode
+        );
+        const data = Array.isArray(body.data) ? body.data : [];
+        for (const e of data as Record<string, unknown>[]) add(e.id, e.username);
+        const paging = body.paging as { cursors?: { after?: string } } | undefined;
+        const next = paging?.cursors?.after;
+        if (!data.length || !next || next === after) break;
+        after = next;
+      }
+    } catch (err) {
+      errors.push(err instanceof InstagramError ? err.code : "unknown");
+    }
+  }
+
+  // 2) Business edge via client_business_id.
+  if (!accounts.length) {
+    for (const mode of modes) {
+      if (accounts.length) break;
+      try {
+        const me = await graphGet("me", { fields: "client_business_id" }, token, mode);
+        if (me.client_business_id == null) continue;
+        const body = await graphGet(
+          `${encodeURIComponent(String(me.client_business_id))}/instagram_accounts`,
+          { fields: "id,username" },
+          token,
+          mode
+        );
+        for (const e of (Array.isArray(body.data) ? body.data : []) as Record<string, unknown>[]) add(e.id, e.username);
+      } catch (err) {
+        errors.push(err instanceof InstagramError ? err.code : "unknown");
       }
     }
-    const paging = body.paging as
-      | { cursors?: { after?: string } }
-      | undefined;
-    const next = paging?.cursors?.after;
-    if (!data.length || !next || next === after) break;
-    after = next;
   }
 
-  if (accounts.length === 0) {
-    // Known Unified Login issue: assigned_instagram_accounts can
-    // return [] despite consent. Fall back to business + Page edges.
-    try {
-      const me = await graphGet("me", { fields: "client_business_id" }, token);
-      const biz = me.client_business_id;
-      if (biz != null) {
+  // 3) Page edge.
+  if (!accounts.length) {
+    for (const mode of modes) {
+      if (accounts.length) break;
+      try {
         const body = await graphGet(
-          `${encodeURIComponent(String(biz))}/instagram_accounts`,
-          { fields: "id,username" },
-          token
+          "me/accounts",
+          { fields: "instagram_business_account{id,username}" },
+          token,
+          mode
         );
         for (const e of (Array.isArray(body.data) ? body.data : []) as Record<string, unknown>[]) {
-          if (e.id != null) accounts.push({ id: String(e.id), username: typeof e.username === "string" ? e.username : null });
+          const ig = e.instagram_business_account as Record<string, unknown> | undefined;
+          if (ig) add(ig.id, ig.username);
         }
+      } catch (err) {
+        errors.push(err instanceof InstagramError ? err.code : "unknown");
       }
-    } catch { /* fall through */ }
+    }
   }
-  if (accounts.length === 0) {
-    try {
-      const body = await graphGet("me/accounts", { fields: "instagram_business_account{id,username}" }, token);
-      for (const e of (Array.isArray(body.data) ? body.data : []) as Record<string, unknown>[]) {
-        const ig = e.instagram_business_account as Record<string, unknown> | undefined;
-        if (ig?.id != null) accounts.push({ id: String(ig.id), username: typeof ig.username === "string" ? ig.username : null });
-      }
-    } catch { /* fall through */ }
+
+  if (!accounts.length) {
+    console.error("[instagram] discovery failed:", errors.join(","));
+    throw new InstagramError(
+      errors.length ? `discovery_${errors[0]}` : "no_ig_account_shared"
+    );
   }
-  if (accounts.length === 0) throw new InstagramError("no_ig_account_shared");
-  const selected = selectAssignedInstagramAccount(
-    accounts,
-    preferredIgUserId
-  );
+  const selected = selectAssignedInstagramAccount(accounts, preferredIgUserId);
   if (!selected) throw new InstagramError("multiple_ig_accounts");
 
-  // Profile enrichment is optional; assigned edge already gave id+username.
   const profile = await graphGet(
     encodeURIComponent(selected.id),
     { fields: "id,username,profile_picture_url" },
-    token
+    token,
+    "param"
   ).catch(() => ({}) as Record<string, unknown>);
   return {
     igUserId: selected.id,
     username:
-      typeof profile.username === "string"
-        ? profile.username
-        : selected.username,
+      typeof profile.username === "string" ? profile.username : selected.username,
     accountType: null,
     profilePictureUrl:
       typeof profile.profile_picture_url === "string"
