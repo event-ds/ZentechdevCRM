@@ -78,6 +78,30 @@ export function instagramWebhookVerifyToken(): string | null {
   return process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN?.trim() || null;
 }
 
+export interface InstagramSetupStatus {
+  appId: boolean;
+  appSecret: boolean;
+  verifyToken: boolean;
+}
+
+/**
+ * Presence-only env status for the setup checklist — never returns
+ * values. appSecret is true only for a real 32-hex secret (a pasted
+ * access token does not count). Table/migration status comes from
+ * loadInstagramPageData's issue ("table" = migration 076 missing).
+ */
+export function instagramSetupStatus(): InstagramSetupStatus {
+  return {
+    appId: Boolean(
+      process.env.INSTAGRAM_APP_ID?.trim() || process.env.META_APP_ID?.trim()
+    ),
+    appSecret:
+      (firstSecret(process.env.INSTAGRAM_APP_SECRET) ??
+        firstSecret(process.env.META_APP_SECRET)) != null,
+    verifyToken: instagramWebhookVerifyToken() !== null,
+  };
+}
+
 function siteBase(origin: string): string {
   return (process.env.NEXT_PUBLIC_SITE_URL?.trim() || origin).replace(
     /\/$/,

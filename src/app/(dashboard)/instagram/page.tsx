@@ -1,13 +1,15 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
+import { AlertTriangle, CheckCircle2, CircleHelp } from "lucide-react";
 
 import { getCurrentAccount } from "@/lib/auth/account";
 import { hasMinRole } from "@/lib/auth/roles";
 import {
   instagramRedirectUri,
+  instagramSetupStatus,
   instagramWebhookUrl,
-  instagramWebhookVerifyToken,
   loadInstagramPageData,
   loadMessages,
 } from "@/lib/instagram/server";
@@ -15,6 +17,7 @@ import { isWindowOpen } from "@/lib/instagram/graph";
 import { demoConversations, demoRules } from "@/lib/instagram/types";
 import {
   InstagramControls,
+  InstagramCopyButton,
   InstagramInbox,
   InstagramLog,
   InstagramRules,
@@ -28,6 +31,90 @@ const PINE = "#3E5A3F";
 const BRONZE = "#B08D57";
 
 type Tab = "inbox" | "rules" | "log";
+
+type ChecklistStatus = "done" | "missing" | "manual";
+
+function ChecklistRow({
+  status,
+  statusLabel,
+  label,
+  detail,
+  children,
+}: {
+  status: ChecklistStatus;
+  statusLabel: string;
+  label: string;
+  detail?: string;
+  children?: ReactNode;
+}) {
+  const pill =
+    status === "done"
+      ? { background: "rgba(62,90,63,0.12)", color: PINE }
+      : status === "missing"
+        ? { background: "rgba(176,141,87,0.16)", color: "#8a6d3f" }
+        : { background: "rgba(217,199,163,0.35)", color: "#8a6d3f" };
+  return (
+    <li
+      className="flex items-start gap-3 rounded-xl border px-3.5 py-3 sm:px-4"
+      style={{
+        borderColor: status === "missing" ? "rgba(176,141,87,0.55)" : SAND,
+        background: status === "missing" ? "rgba(176,141,87,0.06)" : "#FFFAF0",
+      }}
+    >
+      {status === "done" ? (
+        <CheckCircle2
+          aria-hidden
+          className="mt-0.5 size-5 shrink-0"
+          style={{ color: PINE }}
+        />
+      ) : status === "missing" ? (
+        <AlertTriangle
+          aria-hidden
+          className="mt-0.5 size-5 shrink-0"
+          style={{ color: BRONZE }}
+        />
+      ) : (
+        <CircleHelp
+          aria-hidden
+          className="mt-0.5 size-5 shrink-0"
+          style={{ color: "#8a6d3f" }}
+        />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold" style={{ color: FOREST }}>
+          {label}
+        </p>
+        {detail && <p className="mt-0.5 opacity-75">{detail}</p>}
+        {children}
+      </div>
+      <span
+        className="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase"
+        style={pill}
+      >
+        {statusLabel}
+      </span>
+    </li>
+  );
+}
+
+function CopyableValue({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="mt-2">
+      <p className="text-xs font-semibold tracking-wide uppercase opacity-60">
+        {label}
+      </p>
+      <div className="mt-1 flex items-center gap-2">
+        <code
+          className="min-w-0 flex-1 rounded-lg border bg-white px-2.5 py-1.5 font-mono text-xs break-all"
+          style={{ borderColor: SAND }}
+        >
+          {value}
+        </code>
+        <InstagramCopyButton value={value} />
+      </div>
+    </div>
+  );
+}
 
 export default async function InstagramPage({
   searchParams,
@@ -49,6 +136,26 @@ export default async function InstagramPage({
   const { connection, issue, conversations, rules, events } =
     await loadInstagramPageData(ctx.accountId);
   const connected = Boolean(connection);
+  const setup = instagramSetupStatus();
+  const migrationDone = issue !== "table";
+  const envMissing = !setup.appId || !setup.appSecret;
+  // Connecting with missing env or a missing ig_accounts table can
+  // only fail in the OAuth callback — disable with the reason shown
+  // instead of a dead click. A missing verify token does not block
+  // connecting (it only gates webhook verification).
+  const connectDisabledReason = connected
+    ? null
+    : envMissing
+      ? t("setupEnv")
+      : !migrationDone
+        ? t("setupTable")
+        : null;
+  const verifiableDone = [
+    migrationDone,
+    setup.appId,
+    setup.appSecret,
+    setup.verifyToken,
+  ].filter(Boolean).length;
   // Demo preview only where live data cannot exist yet: no connection
   // for the inbox; missing table for rules. Real rules stay editable
   // before connecting (they just don't fire until webhooks are live).
@@ -107,24 +214,36 @@ export default async function InstagramPage({
         <span
           className="max-w-full truncate rounded-full px-3 py-1 text-xs font-semibold text-white"
           style={{ background: connected ? PINE : BRONZE }}
+          title={connected ? undefined : t("demoBadge")}
         >
           {connected && connection?.username
             ? t("liveBadge", { username: connection.username })
             : connected
               ? t("connectedAs", { username: connection?.igUserId ?? "" })
-              : t("demoBadge")}
+              : `${t("demoData")} · ${t("notConnected")}`}
         </span>
         <div className="ml-auto max-sm:ml-0 max-sm:w-full">
           <InstagramControls
             connected={connected}
             canManage={hasMinRole(ctx.role, "admin")}
+            disabledReason={connectDisabledReason}
           />
         </div>
       </div>
-      <p className={`mt-2 text-sm opacity-70 max-md:px-4 ${tab === "inbox" ? "max-md:hidden" : ""}`}>{t("subtitle")}</p>
-      <p className={`mt-1 text-sm opacity-70 max-md:px-4 ${tab === "inbox" ? "max-md:hidden" : ""}`}>
-        {connected && connection?.username
-          ? t("connectedAs", { username: connection.username })
+      {/* Subtitle/status stay visible on mobile list views; only the
+          open-thread view hides them to give the thread full height. */}
+      <p
+        className={`mt-2 text-sm opacity-70 max-md:px-4 ${mobileThread ? "max-md:hidden" : ""}`}
+      >
+        {t("subtitle")}
+      </p>
+      <p
+        className={`mt-1 text-sm opacity-70 max-md:px-4 ${mobileThread ? "max-md:hidden" : ""}`}
+      >
+        {connected
+          ? t("connectedAs", {
+              username: connection?.username ?? connection?.igUserId ?? "",
+            })
           : t("notConnected")}
         {connection?.tokenExpiresAt
           ? ` · ${t("tokenExpires", {
@@ -138,7 +257,9 @@ export default async function InstagramPage({
           : ""}
       </p>
       {connection?.lastError && (
-        <p className="mt-1 text-sm text-red-700 max-md:px-4">
+        <p
+          className={`mt-1 text-sm text-red-700 max-md:px-4 ${mobileThread ? "max-md:hidden" : ""}`}
+        >
           {t("lastError", { code: connection.lastError })}
         </p>
       )}
@@ -154,50 +275,146 @@ export default async function InstagramPage({
 
       {!connected && (
         <section
-          className={`mt-4 rounded-2xl border bg-white p-4 text-sm max-md:mx-4 sm:p-5 ${mobileThread ? "max-md:hidden" : ""}`}
+          aria-label={t("checklistTitle")}
+          className={`mt-4 overflow-hidden rounded-3xl border bg-white text-sm shadow-[0_18px_45px_-24px_rgba(31,42,31,0.35)] max-md:mx-4 ${mobileThread ? "max-md:hidden" : ""}`}
           style={{ borderColor: SAND }}
         >
-          <p className="font-semibold" style={{ color: FOREST }}>
-            {t("setupTitle")}
-          </p>
-          {issue && (
-            <p className="mt-1 opacity-80">
-              {issue === "env" ? t("setupEnv") : t("setupTable")}
-            </p>
-          )}
-          <p className="mt-3 font-semibold" style={{ color: FOREST }}>
-            {t("setupStepsTitle")}
-          </p>
-          <ol className="mt-1 list-decimal space-y-1 pl-5 opacity-80">
-            <li>{t("step1")}</li>
-            <li>{t("step2")}</li>
-            <li>{t("step3")}</li>
-            <li>{t("step4")}</li>
-            <li>{t("step5")}</li>
-            <li>{t("step6")}</li>
-          </ol>
-          <dl className="mt-3 space-y-1 font-mono text-xs break-all opacity-80">
-            <div>
-              <dt className="inline font-semibold">
-                {t("redirectUriLabel")}:{" "}
-              </dt>
-              <dd className="inline">{instagramRedirectUri(origin)}</dd>
+          <div
+            className="flex items-center gap-3.5 border-b px-4 py-4 sm:px-5"
+            style={{
+              borderColor: SAND,
+              background:
+                "linear-gradient(120deg, rgba(240,148,51,0.10), rgba(220,39,67,0.08) 45%, rgba(188,24,136,0.10))",
+            }}
+          >
+            <span
+              aria-hidden
+              className="grid size-11 shrink-0 place-items-center rounded-2xl text-white shadow-[0_10px_24px_-10px_rgba(220,39,67,0.8)]"
+              style={{
+                background:
+                  "linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%)",
+              }}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="size-6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" />
+                <circle cx="12" cy="12" r="4.25" />
+                <circle cx="17.4" cy="6.6" r="0.6" fill="currentColor" />
+              </svg>
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold tracking-[0.18em] uppercase opacity-60">
+                {t("setupStepsTitle")}
+              </p>
+              <h2
+                className="text-base font-bold sm:text-lg"
+                style={{ color: FOREST }}
+              >
+                {t("checklistTitle")}
+              </h2>
+              <p className="opacity-75">{t("setupTitle")}</p>
             </div>
-            <div>
-              <dt className="inline font-semibold">{t("webhookUrlLabel")}: </dt>
-              <dd className="inline">{instagramWebhookUrl(origin)}</dd>
-            </div>
-            <div>
-              <dt className="inline font-semibold">
-                {t("verifyTokenLabel")}:{" "}
-              </dt>
-              <dd className="inline">
-                {instagramWebhookVerifyToken()
-                  ? t("verifyTokenSet")
-                  : t("verifyTokenMissing")}
-              </dd>
-            </div>
-          </dl>
+            <span
+              className="shrink-0 rounded-full px-3 py-1 text-xs font-bold text-white"
+              style={{ background: verifiableDone === 4 ? PINE : BRONZE }}
+            >
+              {verifiableDone}/4 · {t("statusDone")}
+            </span>
+          </div>
+
+          <div className="px-4 py-4 sm:px-5">
+            {issue && (
+              <p
+                className="mb-3 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 font-medium"
+                style={{
+                  borderColor: "rgba(176,141,87,0.55)",
+                  background: "rgba(176,141,87,0.10)",
+                  color: "#6f5527",
+                }}
+              >
+                <AlertTriangle
+                  aria-hidden
+                  className="mt-0.5 size-4 shrink-0"
+                  style={{ color: BRONZE }}
+                />
+                <span>{issue === "env" ? t("setupEnv") : t("setupTable")}</span>
+              </p>
+            )}
+            <ul className="space-y-2.5">
+              <ChecklistRow
+                status={migrationDone ? "done" : "missing"}
+                statusLabel={t(migrationDone ? "statusDone" : "statusMissing")}
+                label={t("checkMigration")}
+              >
+                <code className="mt-1 block font-mono text-xs break-all opacity-70">
+                  supabase/migrations/076_instagram_channel.sql
+                </code>
+              </ChecklistRow>
+              <ChecklistRow
+                status={setup.appId ? "done" : "missing"}
+                statusLabel={t(setup.appId ? "statusDone" : "statusMissing")}
+                label={t("checkAppId")}
+                detail="META_APP_ID · INSTAGRAM_APP_ID"
+              />
+              <ChecklistRow
+                status={setup.appSecret ? "done" : "missing"}
+                statusLabel={t(
+                  setup.appSecret ? "statusDone" : "statusMissing"
+                )}
+                label={t("checkAppSecret")}
+                detail="META_APP_SECRET · INSTAGRAM_APP_SECRET"
+              />
+              <ChecklistRow
+                status={setup.verifyToken ? "done" : "missing"}
+                statusLabel={t(
+                  setup.verifyToken ? "statusDone" : "statusMissing"
+                )}
+                label={t("checkVerifyToken")}
+                detail={`${t("verifyTokenLabel")}: ${
+                  setup.verifyToken
+                    ? t("verifyTokenSet")
+                    : t("verifyTokenMissing")
+                }`}
+              />
+              <ChecklistRow
+                status="manual"
+                statusLabel={t("statusManual")}
+                label={t("checkMetaApp")}
+                detail={t("step1")}
+              >
+                <CopyableValue
+                  label={`${t("redirectUriLabel")} — ${t("step2")}`}
+                  value={instagramRedirectUri(origin)}
+                />
+                <CopyableValue
+                  label={`${t("webhookUrlLabel")} — ${t("step3")}`}
+                  value={instagramWebhookUrl(origin)}
+                />
+              </ChecklistRow>
+              <ChecklistRow
+                status="manual"
+                statusLabel={t("statusManual")}
+                label={t("checkAllowMessages")}
+                detail={t("step4")}
+              />
+              <ChecklistRow
+                status={connectDisabledReason ? "missing" : "manual"}
+                statusLabel={t(
+                  connectDisabledReason ? "statusMissing" : "statusManual"
+                )}
+                label={t("checkConnect")}
+                detail={t("step5")}
+              />
+            </ul>
+            <p className="mt-3 text-xs opacity-65">{t("step6")}</p>
+          </div>
         </section>
       )}
 

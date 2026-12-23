@@ -3205,6 +3205,27 @@
     "eventStatus_failed": "실패",
     "eventStatus_rate_limited": "속도 제한",
     "commentBy": "@{username}",
-    "demoNote": "데모 데이터 미리보기 — Instagram 연결과 웹훅 확인 전에는 라이브가 아닙니다."
+    "demoNote": "데모 데이터 미리보기 — Instagram 연결과 웹훅 확인 전에는 라이브가 아닙니다.",
+    "copy": "복사",
+    "copied": "복사됨",
+    "demoData": "데모 데이터",
+    "enableRule": "규칙 활성화",
+    "disableRule": "규칙 비활성화",
+    "previewTitle": "미리보기",
+    "previewComment": "댓글 미리보기",
+    "logEmptyTitle": "아직 트리거 없음",
+    "logEmptyBody": "댓글이 규칙과 일치하면 비공개 DM과 그 결과가 여기에 표시됩니다.",
+    "connectDisabledHint": "연결하기 전에 아래 설정 체크리스트를 완료하세요.",
+    "checklistTitle": "설정 체크리스트",
+    "checkMigration": "Supabase 마이그레이션 076 적용됨",
+    "checkAppId": "env에 META_APP_ID 설정됨",
+    "checkAppSecret": "META_APP_SECRET 설정됨 (실제 32 hex 앱 시크릿)",
+    "checkVerifyToken": "env에 INSTAGRAM_WEBHOOK_VERIFY_TOKEN 설정됨",
+    "checkMetaApp": "Meta 앱: 리디렉션 URI + 웹훅 URL 설정",
+    "checkAllowMessages": "Instagram 앱: 메시지 액세스 허용 = ON",
+    "checkConnect": "Instagram 계정 연결",
+    "statusDone": "완료",
+    "statusMissing": "누락",
+    "statusManual": "직접 확인"
   }
 }

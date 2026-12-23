@@ -3205,6 +3205,27 @@
     "eventStatus_failed": "Falló",
     "eventStatus_rate_limited": "Límite alcanzado",
     "commentBy": "@{username}",
-    "demoNote": "Datos demo de vista previa — nada está en vivo hasta conectar Instagram y verificar los webhooks."
+    "demoNote": "Datos demo de vista previa — nada está en vivo hasta conectar Instagram y verificar los webhooks.",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "demoData": "Datos demo",
+    "enableRule": "Activar regla",
+    "disableRule": "Desactivar regla",
+    "previewTitle": "Vista previa",
+    "previewComment": "Vista previa del comentario",
+    "logEmptyTitle": "Aún no hay activaciones",
+    "logEmptyBody": "Cuando un comentario coincida con una regla, el DM privado y su resultado aparecerán aquí.",
+    "connectDisabledHint": "Completa la lista de configuración de abajo antes de conectar.",
+    "checklistTitle": "Lista de configuración",
+    "checkMigration": "Migración 076 de Supabase aplicada",
+    "checkAppId": "META_APP_ID configurado en env",
+    "checkAppSecret": "META_APP_SECRET configurado (secreto real de 32 hex)",
+    "checkVerifyToken": "INSTAGRAM_WEBHOOK_VERIFY_TOKEN configurado en env",
+    "checkMetaApp": "App de Meta: URI de redirección + URL de webhook configuradas",
+    "checkAllowMessages": "App de Instagram: Permitir acceso a mensajes = ON",
+    "checkConnect": "Conecta tu cuenta de Instagram",
+    "statusDone": "Listo",
+    "statusMissing": "Falta",
+    "statusManual": "Revisar manualmente"
   }
 }

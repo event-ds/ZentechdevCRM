@@ -3205,6 +3205,27 @@
     "eventStatus_failed": "Failed",
     "eventStatus_rate_limited": "Rate limited",
     "commentBy": "@{username}",
-    "demoNote": "Demo data shown for preview only — nothing here is live until Instagram is connected and webhooks are verified."
+    "demoNote": "Demo data shown for preview only — nothing here is live until Instagram is connected and webhooks are verified.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "demoData": "Demo data",
+    "enableRule": "Enable rule",
+    "disableRule": "Disable rule",
+    "previewTitle": "Live preview",
+    "previewComment": "Comment preview",
+    "logEmptyTitle": "No triggers yet",
+    "logEmptyBody": "When a comment matches a rule, the private DM and its result will appear here.",
+    "connectDisabledHint": "Finish the setup checklist below before connecting.",
+    "checklistTitle": "Setup checklist",
+    "checkMigration": "Supabase migration 076 applied",
+    "checkAppId": "META_APP_ID set in env",
+    "checkAppSecret": "META_APP_SECRET set (real 32-hex app secret)",
+    "checkVerifyToken": "INSTAGRAM_WEBHOOK_VERIFY_TOKEN set in env",
+    "checkMetaApp": "Meta app: redirect URI + webhook URL configured",
+    "checkAllowMessages": "Instagram app: Allow access to messages = ON",
+    "checkConnect": "Connect your Instagram account",
+    "statusDone": "Done",
+    "statusMissing": "Missing",
+    "statusManual": "Check manually"
   }
 }
