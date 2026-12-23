@@ -544,12 +544,21 @@ export async function exchangeCodeForLongLivedToken(
   const creds = instagramCredentials();
   if (!creds) throw new InstagramError("env_missing");
 
-  const body = await graphGet("oauth/access_token", {
-    client_id: creds.appId,
-    client_secret: creds.appSecret,
-    redirect_uri: redirectUri,
-    code: code.replace(/#_$/, ""),
-  });
+  // Meta Unified Login docs: exchange WITHOUT redirect_uri
+  // (config_id flow); including it returns graph error 1.
+  void redirectUri;
+  let body: Record<string, unknown>;
+  try {
+    body = await graphGet("oauth/access_token", {
+      client_id: creds.appId,
+      client_secret: creds.appSecret,
+      code: code.replace(/#_$/, ""),
+    });
+  } catch (err) {
+    throw new InstagramError(
+      `token_${err instanceof InstagramError ? err.code : "unknown"}`
+    );
+  }
   const token =
     typeof body.access_token === "string" && body.access_token
       ? body.access_token
