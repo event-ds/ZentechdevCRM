@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { LogOut, Settings as SettingsIcon, User } from "lucide-react";
+import {
+  Bell,
+  LogOut,
+  Search,
+  Settings as SettingsIcon,
+  User,
+} from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
 import { BrandLogo } from "@/components/brand-logo";
@@ -50,10 +56,11 @@ interface HeaderProps {
    * bottom nav + More sheet. Kept so existing callers keep compiling.
    */
   onOpenSidebar?: () => void;
+  /** Unread count for the mobile top-bar bell badge (shell-owned). */
+  unreadNotifications?: number;
 }
 
-export function Header(props: HeaderProps = {}) {
-  void props; // deprecated onOpenSidebar — see HeaderProps
+export function Header({ unreadNotifications = 0 }: HeaderProps = {}) {
   const t = useTranslations("Header");
   const tSidebar = useTranslations("Sidebar");
   const pathname = usePathname();
@@ -64,13 +71,19 @@ export function Header(props: HeaderProps = {}) {
       ? t(title.key as never)
       : tSidebar(title.key as never);
 
+  // No Header.search i18n key yet (messages/*.json are owned
+  // elsewhere); fall back to English until it lands in all locales.
+  const searchLabel = t.has("search" as never)
+    ? t("search" as never)
+    : "Search contacts";
+
   const initial =
     profile?.full_name?.charAt(0)?.toUpperCase() ??
     profile?.email?.charAt(0)?.toUpperCase() ??
     "U";
 
   return (
-    <header className="border-border bg-card/80 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b px-3 pt-[env(safe-area-inset-top)] backdrop-blur sm:px-4 lg:min-h-16 lg:px-6">
+    <header className="shell-topbar border-border bg-card/80 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b px-3 pt-[env(safe-area-inset-top)] backdrop-blur sm:px-4 lg:min-h-16 lg:px-6">
       {/* Mobile top app bar: brand mark + name, page title beneath.
           Desktop: the sidebar carries the brand, so title only. */}
       <div className="flex min-w-0 items-center gap-2.5">
@@ -92,7 +105,44 @@ export function Header(props: HeaderProps = {}) {
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-        <ModeToggle />
+        {/* Mobile top-bar actions (native-app pattern): search jumps
+            to Contacts, whose search field is the CRM's people
+            search; bell opens Notifications with the unread badge.
+            Desktop keeps the sidebar for both, so these are <lg. */}
+        <Link
+          href="/contacts"
+          aria-label={searchLabel}
+          className="text-muted-foreground active:bg-muted focus-visible:outline-ring flex h-11 w-11 touch-manipulation items-center justify-center rounded-full transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden"
+        >
+          <Search className="h-5 w-5" aria-hidden />
+        </Link>
+        <Link
+          href="/notifications"
+          aria-label={
+            unreadNotifications > 0
+              ? `${t("notifications")} — ${tSidebar("unreadNotifications", { count: unreadNotifications })}`
+              : t("notifications")
+          }
+          aria-current={pathname === "/notifications" ? "page" : undefined}
+          className="text-muted-foreground active:bg-muted focus-visible:outline-ring relative flex h-11 w-11 touch-manipulation items-center justify-center rounded-full transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden"
+        >
+          <Bell
+            className="h-5 w-5"
+            aria-hidden
+            fill={pathname === "/notifications" ? "currentColor" : "none"}
+          />
+          {unreadNotifications > 0 && (
+            <span
+              aria-hidden
+              className="absolute top-1 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#B08D57] px-0.5 text-[9px] font-bold text-[#0B0F0D]"
+            >
+              {unreadNotifications > 9 ? "9+" : unreadNotifications}
+            </span>
+          )}
+        </Link>
+        {/* Slim phone bar: mode toggle lives in Settings → Appearance
+            below md; it returns on tablet/desktop unchanged. */}
+        <ModeToggle className="max-md:hidden" />
 
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -110,7 +160,7 @@ export function Header(props: HeaderProps = {}) {
                 {initial}
               </AvatarFallback>
             </Avatar>
-            <span className="text-foreground hidden max-w-40 truncate text-sm font-medium sm:inline">
+            <span className="text-foreground hidden max-w-40 truncate text-sm font-medium lg:inline">
               {profile?.full_name ?? t("defaultUser")}
             </span>
           </DropdownMenuTrigger>

@@ -142,7 +142,7 @@ function DashboardPageInner() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 max-md:space-y-5">
       <OverviewHeader
         data={data}
         now={now}

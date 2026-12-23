@@ -619,8 +619,11 @@ function InboxPageInner() {
   // before, unchanged.
   const hasActiveConv = !!activeConversation;
 
+  // Height: mobile (<lg) fills exactly between the shell header
+  // (3.5rem) and the bottom nav (3.5rem + safe-area) so list/thread
+  // read as a full-screen native chat app with no gaps; lg: header only.
   return (
-    <div className="-m-4 flex h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))] flex-col overflow-hidden sm:-m-6 lg:h-[calc(100dvh-4rem)]">
+    <div className="-m-4 flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col overflow-hidden sm:-m-6 lg:h-[calc(100dvh-4rem)]">
       {/* WhatsApp connection banner — in the flex column, not absolute,
           so it pushes the panels down instead of overlapping them. */}
       {whatsappConnected === false && (
@@ -666,7 +669,9 @@ function InboxPageInner() {
         <div
           className={cn(
             "flex h-full min-w-0 flex-1 lg:flex",
-            hasActiveConv ? "flex" : "hidden lg:flex",
+            hasActiveConv
+              ? "flex max-md:animate-in max-md:fade-in max-md:slide-in-from-right-4 max-md:duration-200"
+              : "hidden lg:flex",
           )}
         >
           <MessageThread

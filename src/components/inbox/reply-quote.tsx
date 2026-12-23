@@ -33,11 +33,13 @@ export function ReplyQuote({
     <div
       className={cn(
         "flex items-start gap-2 border-l-2 px-2 py-1",
-        onPrimary ? "border-primary-foreground/50" : "border-primary",
+        onPrimary
+          ? "border-primary-foreground/50 max-md:border-brand-floral/60"
+          : "border-primary",
         isChip
           ? "rounded-md bg-muted/80"
           : onPrimary
-            ? "mb-1.5 rounded-md bg-primary-foreground/15"
+            ? "mb-1.5 rounded-md bg-primary-foreground/15 max-md:bg-brand-floral/15"
             : "mb-1.5 rounded-md bg-background/20",
       )}
     >
@@ -45,7 +47,9 @@ export function ReplyQuote({
         <div
           className={cn(
             "truncate text-[11px] font-medium",
-            onPrimary ? "text-primary-foreground" : "text-primary",
+            onPrimary
+              ? "text-primary-foreground max-md:text-brand-floral"
+              : "text-primary",
           )}
         >
           {authorLabel}
@@ -57,7 +61,12 @@ export function ReplyQuote({
          *  layout wider, shoving the contact sidebar off-screen.
          *  `break-words` also wraps long URLs that have no whitespace
          *  to break on. Issue #165. */}
-        <div className="whitespace-pre-wrap break-words text-xs text-foreground/80">
+        <div
+          className={cn(
+            "whitespace-pre-wrap break-words text-xs text-foreground/80",
+            onPrimary && !isChip && "max-md:text-brand-floral/85",
+          )}
+        >
           {preview}
         </div>
       </div>

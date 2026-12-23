@@ -40,7 +40,7 @@ export function ReplyQueueCard({ data, now }: { data: DashboardOverview | null; 
   const names = new Map((data?.replies.team ?? []).map((m) => [m.userId, m.name]))
 
   return (
-    <Card className="h-full">
+    <Card className="h-full max-md:rounded-2xl">
       <CardHeader>
         <CardTitle>{t('title')}</CardTitle>
         <CardDescription>{t('description')}</CardDescription>
@@ -70,9 +70,9 @@ export function ReplyQueueCard({ data, now }: { data: DashboardOverview | null; 
                 <li key={q.conversationId}>
                   <Link
                     href={`/inbox?c=${q.conversationId}`}
-                    className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-md:rounded-xl max-md:py-3 active:bg-muted/50"
                   >
-                    <Avatar>
+                    <Avatar className="max-md:size-11 max-md:ring-2 max-md:ring-brand-bronze/40">
                       {q.avatarUrl ? <AvatarImage src={q.avatarUrl} alt="" /> : null}
                       <AvatarFallback className="text-xs">{initialsOf(name)}</AvatarFallback>
                     </Avatar>
@@ -80,11 +80,11 @@ export function ReplyQueueCard({ data, now }: { data: DashboardOverview | null; 
                       <p className="truncate text-sm font-medium text-foreground">{name}</p>
                       <p className="truncate text-xs text-muted-foreground">{q.preview || t('noPreview')}</p>
                       {windowLeft > 0 && windowLeft <= WINDOW_WARNING_MINUTES ? (
-                        <Badge variant="outline" className="mt-1 border-status-serious/40 text-status-serious">
+                        <Badge variant="outline" className="mt-1 border-status-serious/40 text-status-serious max-md:rounded-full">
                           {t('windowLeft', { time: formatDuration(windowLeft) })}
                         </Badge>
                       ) : q.handedOff ? (
-                        <Badge variant="secondary" className="mt-1">
+                        <Badge variant="secondary" className="mt-1 max-md:rounded-full">
                           {t('handedOff')}
                         </Badge>
                       ) : null}
@@ -92,7 +92,7 @@ export function ReplyQueueCard({ data, now }: { data: DashboardOverview | null; 
                     <div className="text-right">
                       <p
                         className={cn(
-                          'text-sm font-semibold tabular-nums',
+                          'text-sm font-semibold tabular-nums max-md:inline-flex max-md:rounded-full max-md:bg-muted max-md:px-2 max-md:py-0.5 max-md:text-xs',
                           WAIT_CLASS[waitTone(waited, data.replyTargetMinutes)],
                         )}
                       >

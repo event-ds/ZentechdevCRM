@@ -71,7 +71,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
-    "menuSignOut": "Sair"
+    "menuSignOut": "Sair",
+    "search": "Pesquisar contatos"
   },
   "ModeToggle": {
     "switchMode": "Mudar para o modo {mode}"

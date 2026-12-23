@@ -30,7 +30,7 @@ export function DeltaBadge({ change }: { change: Change }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums',
+        'inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums max-md:rounded-full',
         TONE_CLASS[change.tone],
       )}
     >
@@ -59,7 +59,7 @@ export function KpiTile({
   footer: ReactNode
 }) {
   return (
-    <Card size="sm" className="gap-2 px-4">
+    <Card size="sm" className="gap-2 px-4 max-md:rounded-2xl max-md:px-3.5">
       <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <span className="truncate">{title}</span>
         <Tooltip>
@@ -72,13 +72,13 @@ export function KpiTile({
           <TooltipContent>{info}</TooltipContent>
         </Tooltip>
       </div>
-      <p className="text-2xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
+      <p className="text-2xl leading-none font-semibold tracking-tight text-foreground tabular-nums max-md:text-[22px]">
         {value}
         {unit ? <span className="ml-1 text-sm font-medium text-muted-foreground">{unit}</span> : null}
       </p>
       <div className="flex items-center justify-between gap-2">
         <DeltaBadge change={change} />
-        <span className="truncate text-xs text-muted-foreground">{comparisonLabel}</span>
+        <span className="truncate text-xs text-muted-foreground max-md:hidden">{comparisonLabel}</span>
       </div>
       {footer}
     </Card>
@@ -87,7 +87,7 @@ export function KpiTile({
 
 export function KpiTileSkeleton() {
   return (
-    <Card size="sm" className="gap-3 px-4">
+    <Card size="sm" className="gap-3 px-4 max-md:rounded-2xl">
       <Skeleton className="h-3 w-24" />
       <Skeleton className="h-7 w-16" />
       <Skeleton className="h-4 w-28" />

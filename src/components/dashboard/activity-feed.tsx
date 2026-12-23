@@ -51,8 +51,8 @@ export function ActivityFeed({ items, loading }: ActivityFeedProps) {
     i === 0 || totalLoaded > PAGE_SIZES[i - 1]
 
   return (
-    <section className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
-      <header className="flex items-center justify-between border-b border-border px-5 py-4">
+    <section className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 max-md:rounded-2xl">
+      <header className="flex items-center justify-between border-b border-border px-5 py-4 max-md:px-4">
         <h2 className="text-base font-medium text-foreground">{t('title')}</h2>
         <Link
           href="/inbox"
@@ -86,9 +86,9 @@ export function ActivityFeed({ items, loading }: ActivityFeedProps) {
               // (bg-card/40 vanishes against a white card surface in light).
               const stripe = i % 2 === 0 ? 'bg-transparent' : 'bg-muted/40'
               const row = (
-                <div className="flex items-center gap-3 px-5 py-2.5">
-                  <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                    <Icon className="h-3.5 w-3.5" />
+                <div className="flex items-center gap-3 px-5 py-2.5 max-md:px-4 max-md:py-3">
+                  <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground max-md:h-9 max-md:w-9">
+                    <Icon className="h-3.5 w-3.5 max-md:h-4 max-md:w-4" />
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm text-foreground">
                     {it.text}
@@ -111,7 +111,7 @@ export function ActivityFeed({ items, loading }: ActivityFeedProps) {
               )
             })}
           </ul>
-          <footer className="flex items-center justify-between border-t border-border px-5 py-3 text-xs">
+          <footer className="flex items-center justify-between border-t border-border px-5 py-3 text-xs max-md:px-4">
             <span className="text-muted-foreground tabular-nums">
               {t('showingOf', { visible: visible.length, totalLoaded, plus: totalLoaded === 50 ? '+' : '' })}
             </span>

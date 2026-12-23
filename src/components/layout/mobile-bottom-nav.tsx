@@ -36,9 +36,15 @@ interface MobileBottomNavProps {
  * account actions that used to live in the hamburger drawer.
  *
  * The bar is rendered in normal flow at the foot of the shell's flex
- * column (not `position: fixed`), so page content — including the
- * inbox composer — is never covered by it and no magic bottom padding
- * is needed. It carries the iOS home-indicator safe-area inset itself.
+ * column (not `position: fixed`): with the shell at h-dvh and only
+ * <main> scrolling, it is visually pinned exactly like a native tab
+ * bar, but page content — including the inbox composer — can never
+ * be covered by it and no magic bottom padding is needed. It carries
+ * the iOS home-indicator + landscape-notch safe-area insets itself.
+ * Active tab = filled icon inside a soft pill with a bronze dot
+ * under the label (WhatsApp/Instagram pattern); total bar height is
+ * unchanged (min-h-14 + safe-area) so full-height pages whose height
+ * math assumes it (inbox) keep lining up.
  */
 export function MobileBottomNav({
   totalUnread,
@@ -68,7 +74,7 @@ export function MobileBottomNav({
     <>
       <nav
         aria-label={t("primaryNav")}
-        className="border-border bg-card/95 shrink-0 border-t pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgb(11_15_13/0.08)] backdrop-blur lg:hidden"
+        className="border-border bg-card/95 shrink-0 border-t pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-[0_-8px_24px_rgb(11_15_13/0.08)] backdrop-blur lg:hidden"
       >
         <ul className="mx-auto grid max-w-xl grid-cols-5 px-1">
           {mobilePrimaryItems.map((item) => {
@@ -86,21 +92,25 @@ export function MobileBottomNav({
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors",
+                    "group relative flex min-h-14 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] leading-[13px] font-medium transition-colors select-none",
                     "focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
                     isActive
-                      ? "text-primary"
+                      ? "text-primary font-semibold"
                       : "text-muted-foreground active:bg-muted"
                   )}
                 >
-                  {isActive && (
-                    <span
+                  <span
+                    className={cn(
+                      "relative flex h-6 w-12 items-center justify-center rounded-full transition-[background-color,transform] duration-150 group-active:scale-90 motion-reduce:transition-none",
+                      isActive && "bg-primary-soft-2"
+                    )}
+                  >
+                    <item.icon
+                      className="h-5 w-5"
                       aria-hidden
-                      className="absolute top-0 h-0.5 w-8 rounded-full bg-[#B08D57]"
+                      fill={isActive ? "currentColor" : "none"}
+                      strokeWidth={isActive ? 2.2 : 2}
                     />
-                  )}
-                  <span className="relative">
-                    <item.icon className="h-5 w-5" aria-hidden />
                     {showBadge && (
                       <span
                         aria-label={
@@ -112,7 +122,7 @@ export function MobileBottomNav({
                                 count: badgeCount,
                               })
                         }
-                        className="bg-primary text-primary-foreground absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[9px] font-bold"
+                        className="bg-primary text-primary-foreground absolute -top-1 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[9px] font-bold"
                       >
                         {badgeCount > 9 ? "9+" : badgeCount}
                       </span>
@@ -121,6 +131,13 @@ export function MobileBottomNav({
                   <span className="max-w-full truncate">
                     {t((item.mobileLabelKey ?? item.labelKey) as never)}
                   </span>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "h-1 w-1 rounded-full bg-[#B08D57] transition-opacity duration-150",
+                      isActive ? "opacity-100" : "opacity-0"
+                    )}
+                  />
                 </Link>
               </li>
             );
@@ -133,23 +150,33 @@ export function MobileBottomNav({
               aria-expanded={moreOpen}
               aria-current={moreActive ? "page" : undefined}
               className={cn(
-                "relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors",
+                "group relative flex min-h-14 w-full touch-manipulation flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] leading-[13px] font-medium transition-colors select-none",
                 "focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
                 moreActive
-                  ? "text-primary"
+                  ? "text-primary font-semibold"
                   : "text-muted-foreground active:bg-muted"
               )}
             >
-              {moreActive && (
-                <span
+              <span
+                className={cn(
+                  "relative flex h-6 w-12 items-center justify-center rounded-full transition-[background-color,transform] duration-150 group-active:scale-90 motion-reduce:transition-none",
+                  (moreActive || moreOpen) && "bg-primary-soft-2"
+                )}
+              >
+                <Ellipsis
+                  className="h-5 w-5"
                   aria-hidden
-                  className="absolute top-0 h-0.5 w-8 rounded-full bg-[#B08D57]"
+                  strokeWidth={moreActive ? 2.6 : 2}
                 />
-              )}
-              <span className="relative">
-                <Ellipsis className="h-5 w-5" aria-hidden />
               </span>
               <span className="max-w-full truncate">{moreLabel}</span>
+              <span
+                aria-hidden
+                className={cn(
+                  "h-1 w-1 rounded-full bg-[#B08D57] transition-opacity duration-150",
+                  moreActive ? "opacity-100" : "opacity-0"
+                )}
+              />
             </button>
           </li>
         </ul>
@@ -158,7 +185,7 @@ export function MobileBottomNav({
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
         <SheetContent
           side="bottom"
-          className="border-border bg-popover text-popover-foreground max-h-[88dvh] gap-0 overflow-y-auto rounded-t-3xl px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+          className="border-border bg-popover text-popover-foreground max-h-[88dvh] gap-0 overflow-y-auto rounded-t-3xl pt-2 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]"
         >
           {/* Drag-handle affordance */}
           <span
@@ -212,7 +239,11 @@ export function MobileBottomNav({
                             : "bg-accent text-accent-foreground"
                         )}
                       >
-                        <item.icon className="h-4.5 w-4.5" aria-hidden />
+                        <item.icon
+                          className="h-4.5 w-4.5"
+                          aria-hidden
+                          fill={isActive ? "currentColor" : "none"}
+                        />
                       </span>
                       {item.beta && (
                         <span

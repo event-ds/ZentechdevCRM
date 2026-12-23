@@ -367,16 +367,16 @@ export default function ContactsPage() {
   }
 
   return (
-    <div className="min-w-0 space-y-6 max-sm:space-y-4">
+    <div className="min-w-0 space-y-6 max-md:pb-20 max-sm:space-y-4">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
+          <h1 className="text-2xl font-bold text-foreground max-md:text-[26px]">{t('title')}</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {totalCount > 0 ? t('subtitle', { count: totalCount }) : t('subtitleZero')}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1">
+        <div className="flex flex-wrap items-center gap-2 max-md:[&>*:last-child]:hidden max-sm:[&>*]:flex-1">
           {canEditSettings && (
             <Button
               variant="outline"
@@ -401,7 +401,7 @@ export default function ContactsPage() {
             canAct={canEdit}
             gateReason={tGate('reasons.addOrImportContacts')}
             onClick={openAddForm}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground max-md:hidden"
           >
             <Plus className="size-4" />
             {t('addContactBtn')}
@@ -423,7 +423,7 @@ export default function ContactsPage() {
                 setPage(0);
               }}
               placeholder={t('searchPlaceholder')}
-              className="pl-8 bg-card border-border text-foreground placeholder:text-muted-foreground"
+              className="pl-8 bg-card border-border text-foreground placeholder:text-muted-foreground max-md:h-11 max-md:rounded-full"
             />
           </div>
 
@@ -432,7 +432,7 @@ export default function ContactsPage() {
               render={
                 <Button
                   variant="outline"
-                  className="border-border text-muted-foreground hover:bg-muted shrink-0 max-sm:w-full max-sm:justify-start"
+                  className="border-border text-muted-foreground hover:bg-muted shrink-0 max-md:rounded-full max-sm:w-full max-sm:justify-start"
                 />
               }
             >
@@ -536,7 +536,7 @@ export default function ContactsPage() {
 
       {/* Bulk action bar */}
       {selected.size > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border bg-muted/40 px-4 py-2 max-sm:sticky max-sm:bottom-3 max-sm:z-10 max-sm:bg-card max-sm:shadow-lg">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border bg-muted/40 px-4 py-2 max-md:sticky max-md:bottom-24 max-sm:bottom-24 max-sm:z-10 max-sm:bg-card max-sm:shadow-lg">
           <p className="text-sm text-foreground">
             {t('selectedCount', { count: selected.size })}
           </p>
@@ -563,8 +563,148 @@ export default function ContactsPage() {
         </div>
       )}
 
+      {/* Mobile: contact list rows (table below is md+ only). */}
+      <div className="md:hidden">
+        {loading ? (
+          <div className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-card py-12">
+            <Loader2 className="size-6 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground">{t('loading')}</p>
+          </div>
+        ) : contacts.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border bg-card py-12">
+            <Users className="size-8 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">
+              {hasActiveFilters ? t('noContactsMatch') : t('noContactsYet')}
+            </p>
+            {!hasActiveFilters && (
+              <GatedButton
+                canAct={canEdit}
+                gateReason={tGate('reasons.addOrImportContacts')}
+                variant="outline"
+                size="sm"
+                onClick={openAddForm}
+                className="mt-2 rounded-full border-border text-muted-foreground hover:bg-muted"
+              >
+                <Plus className="size-3.5" />
+                {t('addFirstContact')}
+              </GatedButton>
+            )}
+          </div>
+        ) : (
+          <ul className="space-y-2.5">
+            {contacts.map((contact) => {
+              const label = contact.name || contact.phone;
+              const initials = label
+                .replace(/[^\p{L}\s]/gu, ' ')
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((w) => w[0])
+                .join('')
+                .toUpperCase() || '#';
+              return (
+                <li key={contact.id}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openDetail(contact.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openDetail(contact.id);
+                      }
+                    }}
+                    className="flex min-h-[4.5rem] items-center gap-3 rounded-2xl border border-border bg-card p-3 transition-transform active:scale-[0.99] active:bg-muted/60"
+                  >
+                    <span onClick={(e) => e.stopPropagation()} className="shrink-0">
+                      <Checkbox
+                        checked={selected.has(contact.id)}
+                        onCheckedChange={() => toggleSelect(contact.id)}
+                        aria-label={t('selectContact', { name: label })}
+                      />
+                    </span>
+                    <span
+                      aria-hidden
+                      className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary ring-2 ring-brand-bronze/40"
+                    >
+                      {initials}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-foreground">
+                        {contact.name || (
+                          <span className="font-normal text-muted-foreground italic">{t('unnamed')}</span>
+                        )}
+                      </span>
+                      <span className="block truncate font-mono text-xs text-muted-foreground">
+                        {contact.phone}
+                      </span>
+                      {contact.tags && contact.tags.length > 0 && (
+                        <span className="mt-1 flex flex-wrap gap-1">
+                          {contact.tags.slice(0, 2).map((tag) => (
+                            <span
+                              key={tag.id}
+                              className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium"
+                              style={{ backgroundColor: tag.color + '20', color: tag.color }}
+                            >
+                              {tag.name}
+                            </span>
+                          ))}
+                          {contact.tags.length > 2 && (
+                            <span className="text-[10px] text-muted-foreground">
+                              +{contact.tags.length - 2}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </span>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="shrink-0 rounded-full text-muted-foreground hover:text-foreground"
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                        }
+                      >
+                        <MoreHorizontal className="size-5" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="bg-popover border-border">
+                        <DropdownMenuItem
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditForm(contact);
+                          }}
+                          className="text-popover-foreground focus:bg-muted focus:text-foreground"
+                        >
+                          <Pencil className="size-4" />
+                          {t('editAction')}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator className="bg-border" />
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            confirmDelete(contact);
+                          }}
+                        >
+                          <Trash2 className="size-4" />
+                          {t('deleteAction')}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
       {/* Table */}
-      <div className="rounded-lg border border-border overflow-hidden">
+      <div className="rounded-lg border border-border overflow-hidden max-md:hidden">
         <Table className="min-w-[34rem]">
           <TableHeader>
             <TableRow className="border-border hover:bg-transparent">
@@ -863,6 +1003,17 @@ export default function ContactsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Mobile FAB — primary create, above the bottom tab bar. */}
+      <GatedButton
+        canAct={canEdit}
+        gateReason={tGate('reasons.addOrImportContacts')}
+        onClick={openAddForm}
+        aria-label={t('addContactBtn')}
+        className="fixed right-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 size-14 rounded-full bg-primary p-0 text-primary-foreground shadow-lg shadow-black/25 transition-transform hover:bg-primary/90 active:scale-95 md:hidden"
+      >
+        <Plus className="size-6" />
+      </GatedButton>
     </div>
   );
 }

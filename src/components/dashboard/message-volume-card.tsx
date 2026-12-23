@@ -68,7 +68,7 @@ export function MessageVolumeCard({ data }: { data: DashboardOverview | null }) 
     : t('none')
 
   return (
-    <Card className="h-full">
+    <Card className="h-full max-md:rounded-2xl">
       <CardHeader>
         <CardTitle>{t('title')}</CardTitle>
         <CardDescription>{view === 'time' ? t('description') : t('hoursDescription')}</CardDescription>

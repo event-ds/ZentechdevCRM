@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { useTotalUnread } from "@/hooks/use-total-unread";
@@ -39,7 +39,7 @@ function DashboardSkeleton() {
         ))}
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="border-border bg-card/80 flex min-h-14 shrink-0 items-center gap-3 border-b px-3 pt-[env(safe-area-inset-top)] sm:px-4 lg:min-h-16 lg:px-6">
+        <div className="shell-topbar border-border bg-card/80 flex min-h-14 shrink-0 items-center gap-3 border-b px-3 pt-[env(safe-area-inset-top)] sm:px-4 lg:min-h-16 lg:px-6">
           <div className="skeleton h-9 w-9 rounded-lg lg:hidden" />
           <div className="skeleton h-5 w-32 rounded-md" />
           <div className="skeleton ml-auto h-9 w-9 rounded-full" />
@@ -99,6 +99,19 @@ function DashboardShellContent({ children }: { children: React.ReactNode }) {
   // Mounted only post-auth, matching the old Sidebar-only behaviour.
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
+  const pathname = usePathname();
+  const mainRef = useRef<HTMLElement>(null);
+
+  // Native-app feel: a tab/section change starts at the top. <main>
+  // is the scroll container (not the window), so Next's own scroll
+  // restoration never fires for it and the previous page's offset
+  // would leak into the next. Mobile/tablet only — desktop scroll
+  // behaviour is left exactly as it was.
+  useEffect(() => {
+    if (window.innerWidth < 1024) {
+      mainRef.current?.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [pathname]);
 
   return (
     // h-dvh (not h-screen) so iOS Safari's collapsing URL bar doesn't
@@ -116,16 +129,26 @@ function DashboardShellContent({ children }: { children: React.ReactNode }) {
         unreadNotifications={unreadNotifications}
       />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Header />
+        <Header unreadNotifications={unreadNotifications} />
         {/* Thinner horizontal padding on mobile so cards have room to
             breathe. The bottom nav sits in flow below <main>, so it
             can never cover content; the extra bottom padding is just
             breathing room at the end of scroll. */}
-        <main className="min-w-0 flex-1 overflow-x-clip overflow-y-auto overscroll-contain px-4 pt-4 pb-6 sm:px-6 sm:pt-6 lg:pb-8">
+        <main
+          ref={mainRef}
+          className="shell-main min-w-0 flex-1 overflow-x-clip overflow-y-auto overscroll-contain px-4 pt-4 pb-6 sm:px-6 sm:pt-6 lg:pb-8"
+        >
           {/* Above every page: writes are being rejected and here's why.
               Renders nothing unless the account/role failed to resolve. */}
           <AccountAccessAlert />
-          {children}
+          {/* Keyed by pathname so each section change replays the
+              mobile slide/fade (.page-transition in globals.css,
+              <lg only, reduced-motion safe). Natural height — no
+              h-full — so sticky children and full-height pages
+              (inbox negative margins) keep their geometry. */}
+          <div key={pathname} className="page-transition min-w-0">
+            {children}
+          </div>
         </main>
         <MobileBottomNav
           totalUnread={totalUnread}

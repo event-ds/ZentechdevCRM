@@ -71,7 +71,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
-    "menuSignOut": "Cerrar sesión"
+    "menuSignOut": "Cerrar sesión",
+    "search": "Buscar contactos"
   },
   "ModeToggle": {
     "switchMode": "Cambiar al modo {mode}"

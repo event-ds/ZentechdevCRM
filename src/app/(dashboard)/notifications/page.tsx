@@ -194,10 +194,10 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t("title")}</h1>
+          <h1 className="text-2xl font-bold text-foreground max-md:text-[26px]">{t("title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {t("description")}
           </p>
@@ -207,6 +207,7 @@ export default function NotificationsPage() {
           size="sm"
           disabled={unreadIds.length === 0 || markingAll}
           onClick={markAllRead}
+          className="max-md:rounded-full"
         >
           {markingAll ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -218,8 +219,8 @@ export default function NotificationsPage() {
       </div>
 
       {notifications.length === 0 ? (
-        <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/40">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+        <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/40 max-md:rounded-2xl">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 max-md:rounded-full max-md:ring-2 max-md:ring-brand-bronze/40">
             <Bell className="h-6 w-6 text-primary" />
           </div>
           <p className="mt-3 text-sm font-medium text-foreground">
@@ -230,7 +231,7 @@ export default function NotificationsPage() {
           </p>
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-2 max-md:space-y-2.5">
           {notifications.map((n) => {
             const Icon = TYPE_ICON[n.type] ?? Bell;
             const isUnread = !n.read_at;
@@ -244,7 +245,7 @@ export default function NotificationsPage() {
                   type="button"
                   onClick={() => handleClick(n)}
                   className={cn(
-                    "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors",
+                    "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors max-md:min-h-[4.5rem] max-md:items-center max-md:rounded-2xl max-md:p-3.5 active:bg-muted/60",
                     isUnread
                       ? "border-primary/30 bg-primary/5 hover:border-primary/50"
                       : "border-border bg-card hover:border-border/70",
@@ -252,8 +253,8 @@ export default function NotificationsPage() {
                 >
                   <div
                     className={cn(
-                      "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg",
-                      isUnread ? "bg-primary/15" : "bg-muted",
+                      "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg max-md:h-11 max-md:w-11 max-md:rounded-full",
+                      isUnread ? "bg-primary/15 max-md:ring-2 max-md:ring-brand-bronze/50" : "bg-muted",
                     )}
                     aria-hidden
                   >
@@ -277,7 +278,7 @@ export default function NotificationsPage() {
                       {isUnread && (
                         <span
                           aria-label={t("unread")}
-                          className="h-2 w-2 flex-shrink-0 rounded-full bg-primary"
+                          className="h-2 w-2 flex-shrink-0 rounded-full bg-brand-bronze"
                         />
                       )}
                     </div>

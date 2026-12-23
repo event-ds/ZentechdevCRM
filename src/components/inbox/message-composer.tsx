@@ -553,7 +553,7 @@ export function MessageComposer({
   // ---- Render --------------------------------------------------------
 
   return (
-    <div className="border-t border-border bg-card p-3">
+    <div className="border-t border-border bg-card p-3 max-md:border-t-0 max-md:bg-transparent max-md:px-2 max-md:pt-1 max-md:pb-2">
       {replyTo && (
         <div className="mb-2">
           <ReplyQuote
@@ -564,7 +564,7 @@ export function MessageComposer({
         </div>
       )}
       {sessionExpired && (
-        <div className="mb-2 flex items-center justify-between rounded-lg bg-amber-500/10 px-3 py-2">
+        <div className="mb-2 flex items-center justify-between rounded-lg bg-amber-500/10 px-3 py-2 max-md:rounded-2xl max-md:bg-card max-md:shadow-sm">
           <p className="text-xs text-amber-400">
             {t("sessionExpiredHint")}
           </p>
@@ -624,7 +624,7 @@ export function MessageComposer({
         />
       ) : recording ? (
         // Recording bar — replaces the composer while the mic is live.
-        <div className="flex items-center gap-3 rounded-xl border border-border bg-muted px-4 py-2.5">
+        <div className="flex items-center gap-3 rounded-xl border border-border bg-muted px-4 py-2.5 max-md:rounded-[24px] max-md:border-transparent max-md:bg-card max-md:shadow-sm">
           <span className="flex h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-500" />
           <span className="flex-1 text-sm text-foreground">
             {t("recording", { current: formatDuration(recordSeconds), max: formatDuration(MAX_RECORDING_SECONDS) })}
@@ -639,7 +639,7 @@ export function MessageComposer({
           <Button
             size="sm"
             onClick={stopRecording}
-            className="h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 bg-primary p-0 hover:bg-primary/90"
+            className="h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 bg-primary p-0 hover:bg-primary/90 max-md:rounded-full max-md:bg-brand-pine max-md:text-brand-floral"
             title={t("stopAndAttach")}
           >
             <Square className="h-4 w-4" />
@@ -650,7 +650,7 @@ export function MessageComposer({
           {/* Action buttons. On mobile this group wraps to its own row
               below the textarea (basis-full + order-2) so the input gets
               the full width; on sm+ it sits inline before the textarea. */}
-          <div className="order-2 flex basis-full items-end gap-2 sm:order-1 sm:basis-auto">
+          <div className="order-2 flex basis-full items-end gap-2 max-md:gap-1.5 max-md:pl-1 sm:order-1 sm:basis-auto">
           {/* Attach menu — photo / video / document / voice. */}
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -662,7 +662,7 @@ export function MessageComposer({
                     ? undefined
                     : t("attachMedia")
               }
-              className="inline-flex h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 items-center justify-center rounded-md p-0 text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 items-center justify-center rounded-md p-0 text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 max-md:h-10 max-md:w-10 max-md:rounded-full max-md:bg-card/90 max-md:shadow-sm"
             >
               {busy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -702,7 +702,7 @@ export function MessageComposer({
                     ? undefined
                     : t("moreActions")
               }
-              className="inline-flex h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 items-center justify-center rounded-md p-0 text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 items-center justify-center rounded-md p-0 text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 max-md:h-10 max-md:w-10 max-md:rounded-full max-md:bg-card/90 max-md:shadow-sm"
             >
               <Plus className="h-4 w-4" />
             </DropdownMenuTrigger>
@@ -724,7 +724,7 @@ export function MessageComposer({
             canAct={!readOnly}
             gateReason={tGate("reasons.sendMessages")}
             title={readOnly ? undefined : t("sendTemplate")}
-            className="h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 p-0 text-muted-foreground hover:text-foreground"
+            className="h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 p-0 text-muted-foreground hover:text-foreground max-md:h-10 max-md:w-10 max-md:rounded-full max-md:bg-card/90 max-md:shadow-sm"
             onClick={onOpenTemplates}
           >
             <LayoutTemplate className="h-4 w-4" />
@@ -737,7 +737,7 @@ export function MessageComposer({
             gateReason={tGate("reasons.sendMessages")}
             disabled={drafting}
             title={readOnly ? undefined : t("draftWithAI")}
-            className="h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 p-0 text-muted-foreground hover:text-primary"
+            className="h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 p-0 text-muted-foreground hover:text-primary max-md:h-10 max-md:w-10 max-md:rounded-full max-md:bg-card/90 max-md:shadow-sm"
             onClick={handleDraft}
           >
             {drafting ? (
@@ -767,7 +767,7 @@ export function MessageComposer({
             // The placeholder text also surfaces the read-only state.
             title={readOnly ? t("readOnlyTitle") : undefined}
             className={cn(
-              "order-1 min-w-0 flex-1 resize-none rounded-xl border border-border bg-muted px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50 sm:order-2",
+              "order-1 min-w-0 flex-1 resize-none rounded-xl border border-border bg-muted px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50 max-md:min-h-11 max-md:rounded-[24px] max-md:border-transparent max-md:bg-card max-md:px-4 max-md:py-3 max-md:shadow-sm max-md:focus:border-transparent sm:order-2",
               (sessionExpired || readOnly) && "cursor-not-allowed opacity-50"
             )}
           />
@@ -778,9 +778,10 @@ export function MessageComposer({
             gateReason={tGate("reasons.sendMessages")}
             disabled={!text.trim() || sessionExpired || sending}
             onClick={handleSend}
-            className="order-1 h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40 sm:order-3"
+            aria-label={t("send")}
+            className="order-1 h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40 max-md:h-11 max-md:w-11 max-md:rounded-full max-md:bg-brand-pine max-md:text-brand-floral max-md:shadow-sm max-md:hover:bg-brand-forest sm:order-3"
           >
-            <Send className="h-4 w-4" />
+            <Send className="h-4 w-4 max-md:h-5 max-md:w-5" />
           </GatedButton>
         </div>
       )}
@@ -789,7 +790,7 @@ export function MessageComposer({
           `items-end` buttons below the textarea. Indented to line up
           under the textarea left edge. */}
       {!draft && !recording && (
-        <p className="mt-1 pl-1 text-[10px] text-muted-foreground sm:pl-[5.5rem]">
+        <p className="mt-1 pl-1 text-[10px] text-muted-foreground max-md:hidden sm:pl-[5.5rem]">
           {t("draftHint")}
         </p>
       )}

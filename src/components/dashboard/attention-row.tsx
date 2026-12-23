@@ -22,7 +22,7 @@ const TONE_CLASS: Record<Tone, string> = {
 }
 
 const TILE_CLASS =
-  'group flex w-full items-center gap-3 rounded-xl bg-card px-4 py-3 text-left ring-1 ring-foreground/10 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+  'group flex w-full items-center gap-3 rounded-xl bg-card px-4 py-3 text-left ring-1 ring-foreground/10 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-md:gap-2.5 max-md:rounded-2xl max-md:px-3 max-md:py-3.5 active:bg-muted/50'
 
 function TileBody({
   icon: Icon,
@@ -39,17 +39,17 @@ function TileBody({
 }) {
   return (
     <>
-      <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg', TONE_CLASS[tone])}>
+      <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg max-md:size-8 max-md:rounded-full', TONE_CLASS[tone])}>
         <Icon className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
           <span className="text-xl leading-none font-semibold text-foreground tabular-nums">{value}</span>
-          <span className="truncate text-sm text-foreground/90">{label}</span>
+          <span className="truncate text-sm text-foreground/90 max-md:text-xs">{label}</span>
         </span>
-        <span className="mt-1 block truncate text-xs text-muted-foreground">{meta}</span>
+        <span className="mt-1 block truncate text-xs text-muted-foreground max-md:text-[11px]">{meta}</span>
       </span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 max-md:hidden" />
     </>
   )
 }
@@ -69,9 +69,9 @@ export function AttentionRow({
 
   if (!data) {
     return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 max-md:grid-cols-2 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-[66px] rounded-xl" />
+          <Skeleton key={i} className="h-[66px] rounded-xl max-md:rounded-2xl" />
         ))}
       </div>
     )
@@ -81,7 +81,7 @@ export function AttentionRow({
   const oldest = a.oldestWaitingSince ? formatDuration(minutesBetween(a.oldestWaitingSince, now)) : null
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 max-md:grid-cols-2 sm:grid-cols-2 xl:grid-cols-4">
       <Link href="/inbox?filter=waiting" className={TILE_CLASS}>
         <TileBody
           icon={MessageSquare}

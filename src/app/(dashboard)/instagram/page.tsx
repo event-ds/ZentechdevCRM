@@ -57,10 +57,12 @@ export default async function InstagramPage({
   const rulesReadOnly = issue === "table";
   const shownRules = rulesReadOnly ? demoRules : rules;
 
-  const selected =
-    shownConversations.find((conv) => conv.id === c) ??
-    shownConversations[0] ??
-    null;
+  const matched = shownConversations.find((conv) => conv.id === c) ?? null;
+  const selected = matched ?? shownConversations[0] ?? null;
+  // Mobile DM pattern: list first, thread only after an explicit tap
+  // (?c=). Desktop keeps auto-selecting the first conversation.
+  const explicitSelection = matched !== null;
+  const mobileThread = tab === "inbox" && explicitSelection;
   const messages =
     connected && selected ? await loadMessages(ctx.accountId, selected.id) : [];
 
@@ -83,10 +85,12 @@ export default async function InstagramPage({
 
   return (
     <main
-      className="mx-auto max-w-6xl min-w-0 p-6 max-sm:p-0"
+      className="mx-auto max-w-6xl min-w-0 p-6 max-md:mx-[-1rem] max-md:-mt-4 max-md:-mb-6 max-md:max-w-none max-md:p-0 sm:max-md:mx-[-1.5rem] sm:max-md:-mt-6"
       style={{ background: "#FFFAF0", color: "#0B0F0D" }}
     >
-      <div className="flex flex-wrap items-center gap-3">
+      <div
+        className={`flex flex-wrap items-center gap-3 max-md:px-4 max-md:pt-4 ${mobileThread ? "max-md:hidden" : ""}`}
+      >
         <h1 className="text-2xl font-bold" style={{ color: FOREST }}>
           {t("title")}
         </h1>
@@ -117,8 +121,8 @@ export default async function InstagramPage({
           />
         </div>
       </div>
-      <p className="mt-2 text-sm opacity-70">{t("subtitle")}</p>
-      <p className="mt-1 text-sm opacity-70">
+      <p className={`mt-2 text-sm opacity-70 max-md:px-4 ${tab === "inbox" ? "max-md:hidden" : ""}`}>{t("subtitle")}</p>
+      <p className={`mt-1 text-sm opacity-70 max-md:px-4 ${tab === "inbox" ? "max-md:hidden" : ""}`}>
         {connected && connection?.username
           ? t("connectedAs", { username: connection.username })
           : t("notConnected")}
@@ -134,14 +138,14 @@ export default async function InstagramPage({
           : ""}
       </p>
       {connection?.lastError && (
-        <p className="mt-1 text-sm text-red-700">
+        <p className="mt-1 text-sm text-red-700 max-md:px-4">
           {t("lastError", { code: connection.lastError })}
         </p>
       )}
 
       {statusMessage && (
         <p
-          className="mt-4 rounded-2xl border bg-white px-4 py-3 text-sm"
+          className={`mt-4 rounded-2xl border bg-white px-4 py-3 text-sm max-md:mx-4 ${mobileThread ? "max-md:hidden" : ""}`}
           style={{ borderColor: SAND }}
         >
           {statusMessage}
@@ -150,7 +154,7 @@ export default async function InstagramPage({
 
       {!connected && (
         <section
-          className="mt-4 rounded-2xl border bg-white p-4 text-sm sm:p-5"
+          className={`mt-4 rounded-2xl border bg-white p-4 text-sm max-md:mx-4 sm:p-5 ${mobileThread ? "max-md:hidden" : ""}`}
           style={{ borderColor: SAND }}
         >
           <p className="font-semibold" style={{ color: FOREST }}>
@@ -199,7 +203,7 @@ export default async function InstagramPage({
 
       <nav
         aria-label={t("title")}
-        className="mt-6 flex gap-2 overflow-x-auto pb-1"
+        className={`mt-6 flex gap-2 overflow-x-auto pb-1 max-md:mt-4 max-md:px-4 ${mobileThread ? "max-md:hidden" : ""}`}
       >
         {tabs.map(({ id, label }) => (
           <Link
@@ -218,11 +222,12 @@ export default async function InstagramPage({
         ))}
       </nav>
 
-      <div className="mt-4">
+      <div className={`mt-4 ${tab === "inbox" ? (mobileThread ? "max-md:mt-0" : "max-md:mt-3") : "max-md:px-4 max-md:pb-4"}`}>
         {tab === "inbox" && (
           <InstagramInbox
             conversations={shownConversations}
             selected={selected}
+            explicitSelection={explicitSelection}
             messages={messages}
             demo={inboxDemo}
             canReply={hasMinRole(ctx.role, "agent")}

@@ -105,7 +105,7 @@ export default async function AdsPage({
       style={{ background: "#FFFAF0", color: "#0B0F0D" }}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold" style={{ color: "#1F2A1F" }}>
+        <h1 className="text-2xl font-bold max-md:text-[26px]" style={{ color: "#1F2A1F" }}>
           {t("title")}
         </h1>
         <span
@@ -187,8 +187,60 @@ export default async function AdsPage({
         ))}
       </section>
 
+      {/* Mobile: campaign cards instead of the table. */}
+      <section className="mt-6 space-y-2.5 md:hidden">
+        {rows.length === 0 ? (
+          <p
+            className="rounded-2xl border bg-white px-4 py-8 text-center text-sm opacity-60"
+            style={{ borderColor: "#D9C7A3" }}
+          >
+            {t("noCampaigns")}
+          </p>
+        ) : (
+          rows.map((r) => (
+            <article
+              key={r.id}
+              className="rounded-2xl border bg-white p-4"
+              style={{ borderColor: "#D9C7A3" }}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="min-w-0 truncate text-sm font-semibold">{r.name}</h2>
+                <span
+                  className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize"
+                  style={{
+                    background: r.status === "active" ? "#3E5A3F1f" : "#B08D5726",
+                    color: r.status === "active" ? "#3E5A3F" : "#8a6d3f",
+                  }}
+                >
+                  {t(`status_${r.status}`)}
+                </span>
+              </div>
+              <dl className="mt-3 grid grid-cols-3 gap-x-3 gap-y-2.5">
+                {(
+                  [
+                    [t("spend"), money(r.spend, currency)],
+                    [t("leads"), String(r.leads)],
+                    [t("cpl"), money(cpl(r), currency)],
+                    [t("impressions"), r.impressions.toLocaleString("en-IN")],
+                    [t("clicks"), r.clicks.toLocaleString("en-IN")],
+                    [t("booked"), r.booked == null ? "—" : String(r.booked)],
+                  ] as [string, string][]
+                ).map(([k, v]) => (
+                  <div key={k} className="min-w-0">
+                    <dt className="truncate text-[11px] uppercase tracking-wide" style={{ color: "#3E5A3F" }}>
+                      {k}
+                    </dt>
+                    <dd className="truncate text-sm font-bold tabular-nums">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </article>
+          ))
+        )}
+      </section>
+
       <section
-        className="mt-6 overflow-x-auto overscroll-x-contain rounded-2xl border bg-white"
+        className="mt-6 overflow-x-auto overscroll-x-contain rounded-2xl border bg-white max-md:hidden"
         style={{ borderColor: "#D9C7A3" }}
       >
         <table className="w-full min-w-[44rem] text-sm">

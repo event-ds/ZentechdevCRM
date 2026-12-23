@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { ArrowLeft, Search, Send } from "lucide-react";
 
 import type {
   IgCommentEvent,
@@ -97,7 +98,7 @@ function ReplyBox({
   if (!windowOpen) {
     return (
       <p
-        className="rounded-xl border bg-[#EDE4D3]/60 px-3 py-2.5 text-sm text-[#1F2A1F]"
+        className="rounded-xl border bg-[#EDE4D3]/60 px-3 py-2.5 text-sm text-[#1F2A1F] max-md:rounded-2xl max-md:bg-white max-md:shadow-sm"
         style={{ borderColor: SAND }}
       >
         {t("windowClosed")}
@@ -144,9 +145,9 @@ function ReplyBox({
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={t("replyPlaceholder")}
-          rows={2}
+          rows={1}
           maxLength={1000}
-          className={`${inputClass} min-h-11 flex-1 resize-none`}
+          className={`${inputClass} max-h-32 min-h-11 flex-1 resize-none max-md:rounded-[24px] max-md:px-4 max-md:py-3 max-md:shadow-sm`}
           style={{ borderColor: SAND }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -159,10 +160,12 @@ function ReplyBox({
           type="button"
           onClick={() => void send()}
           disabled={busy || !text.trim()}
-          className={buttonClass}
+          aria-label={t("send")}
+          className={`${buttonClass} max-md:h-11 max-md:w-11 max-md:shrink-0 max-md:p-0 max-md:shadow-sm`}
           style={{ background: PINE }}
         >
-          {busy ? t("sending") : t("send")}
+          <Send className="hidden h-5 w-5 max-md:block" aria-hidden />
+          <span className="max-md:hidden">{busy ? t("sending") : t("send")}</span>
         </button>
       </div>
       {error && (
@@ -174,6 +177,27 @@ function ReplyBox({
   );
 }
 
+/** WhatsApp/IG-style list stamp: time today, weekday this week, else date. */
+function listTime(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  if (sameDay)
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const days = Math.floor(
+    (new Date(now.toDateString()).getTime() -
+      new Date(d.toDateString()).getTime()) /
+      86_400_000,
+  );
+  if (days < 7) return d.toLocaleDateString([], { weekday: "short" });
+  return d.toLocaleDateString([], {
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+  });
+}
+
 export function InstagramInbox({
   conversations,
   selected,
@@ -181,6 +205,7 @@ export function InstagramInbox({
   demo,
   canReply,
   windowOpen,
+  explicitSelection = false,
 }: {
   conversations: IgConversationSummary[];
   selected: IgConversationSummary | null;
@@ -189,39 +214,115 @@ export function InstagramInbox({
   canReply: boolean;
   /** Computed server-side (24h window) to keep render pure. */
   windowOpen: boolean;
+  /** True when ?c= named the open thread — mobile shows thread only then. */
+  explicitSelection?: boolean;
 }) {
   const t = useTranslations("Instagram");
+  const tThread = useTranslations("Inbox.messageThread");
+  const tList = useTranslations("Inbox.conversationList");
+  // Mobile DM list search + All/Unread chips (desktop split unchanged).
+  const [search, setSearch] = useState("");
+  const [chip, setChip] = useState<"all" | "unread">("all");
+  const visibleConversations = conversations.filter((conv) => {
+    if (chip === "unread" && conv.unreadCount === 0) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return [conv.username, conv.name, conv.lastMessagePreview]
+      .filter(Boolean)
+      .some((v) => v!.toLowerCase().includes(q));
+  });
+
+  const dayLabel = (iso: string) => {
+    const d = new Date(iso);
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return tThread("today");
+    if (d.toDateString() === yesterday.toDateString())
+      return tThread("yesterday");
+    return d.toLocaleDateString([], {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+  };
+  const messageGroups: { day: string; label: string; items: IgMessageRow[] }[] =
+    [];
+  for (const message of messages) {
+    const day = new Date(message.createdAt).toDateString();
+    const last = messageGroups[messageGroups.length - 1];
+    if (last && last.day === day) last.items.push(message);
+    else
+      messageGroups.push({
+        day,
+        label: dayLabel(message.createdAt),
+        items: [message],
+      });
+  }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+    <div className="grid gap-4 max-md:gap-0 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section
         aria-label={t("conversationsTitle")}
-        className="overflow-hidden rounded-2xl border bg-white"
+        className={`overflow-hidden rounded-2xl border bg-white max-md:rounded-none max-md:border-0 ${explicitSelection ? "max-md:hidden" : ""}`}
         style={{ borderColor: SAND }}
       >
         <h2
-          className="px-4 py-3 text-sm font-semibold tracking-wide uppercase"
+          className="px-4 py-3 text-sm font-semibold tracking-wide uppercase max-md:hidden"
           style={{ color: PINE }}
         >
           {t("conversationsTitle")}
         </h2>
-        {conversations.length === 0 ? (
+        <div className="sticky top-0 z-10 space-y-3 bg-white px-4 pt-3 pb-2 md:hidden">
+          <div className="relative">
+            <Search
+              className="absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 opacity-50"
+              aria-hidden
+            />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={tList("searchPlaceholder")}
+              aria-label={tList("searchPlaceholder")}
+              className="h-11 w-full touch-manipulation rounded-full bg-[#EDE4D3]/70 pr-4 pl-11 text-base text-[#0B0F0D] outline-none placeholder:opacity-60"
+            />
+          </div>
+          <div className="flex items-center gap-2" role="group">
+            {(["all", "unread"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={chip === value}
+                onClick={() => setChip(value)}
+                className="inline-flex min-h-9 touch-manipulation items-center rounded-full px-4 text-sm font-medium"
+                style={
+                  chip === value
+                    ? { background: PINE, color: "#FFFAF0" }
+                    : { background: "#EDE4D3", color: FOREST }
+                }
+              >
+                {value === "all" ? tList("filterAll") : tList("filterUnread")}
+              </button>
+            ))}
+          </div>
+        </div>
+        {visibleConversations.length === 0 ? (
           <p className="px-4 pb-4 text-sm opacity-70">{t("noConversations")}</p>
         ) : (
           <ul className="divide-y" style={{ borderColor: "#EDE4D3" }}>
-            {conversations.map((conv) => {
+            {visibleConversations.map((conv) => {
               const isSelected = selected?.id === conv.id;
               return (
                 <li key={conv.id}>
                   <Link
                     href={`/instagram?tab=inbox&c=${encodeURIComponent(conv.id)}`}
                     aria-current={isSelected ? "true" : undefined}
-                    className="flex min-h-11 items-center gap-3 px-4 py-3 transition-colors hover:bg-[#FFFAF0]"
+                    className="flex min-h-11 items-center gap-3 px-4 py-3 transition-colors hover:bg-[#FFFAF0] max-md:py-2.5 max-md:active:bg-[#FFFAF0]"
                     style={isSelected ? { background: "#EDE4D3" } : undefined}
                   >
                     <span
                       aria-hidden
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white max-md:h-12 max-md:w-12 max-md:text-base"
                       style={{ background: PINE }}
                     >
                       {(conv.username ?? conv.name ?? "?")
@@ -229,20 +330,36 @@ export function InstagramInbox({
                         .toUpperCase()}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-[#0B0F0D]">
-                        {conv.username
-                          ? `@${conv.username}`
-                          : (conv.name ?? conv.igsid)}
+                      <span className="flex items-center justify-between gap-2">
+                        <span
+                          className={`truncate text-sm font-semibold text-[#0B0F0D] max-md:text-[15px] ${conv.unreadCount > 0 ? "max-md:font-bold" : ""}`}
+                        >
+                          {conv.username
+                            ? `@${conv.username}`
+                            : (conv.name ?? conv.igsid)}
+                        </span>
+                        {conv.lastMessageAt && (
+                          <span
+                            className={`hidden shrink-0 text-xs max-md:block ${conv.unreadCount > 0 ? "font-semibold" : "opacity-60"}`}
+                            style={
+                              conv.unreadCount > 0 ? { color: PINE } : undefined
+                            }
+                          >
+                            {listTime(conv.lastMessageAt)}
+                          </span>
+                        )}
                       </span>
-                      <span className="block truncate text-sm opacity-70">
+                      <span
+                        className={`block truncate text-sm opacity-70 ${conv.unreadCount > 0 ? "max-md:font-medium max-md:text-[#0B0F0D] max-md:opacity-100" : ""}`}
+                      >
                         {conv.lastMessagePreview ?? ""}
                       </span>
                     </span>
                     {conv.unreadCount > 0 && (
                       <span
                         aria-label={t("unread", { count: conv.unreadCount })}
-                        className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
-                        style={{ background: BRONZE }}
+                        className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white max-md:px-1.5 max-md:text-[11px]"
+                        style={{ background: PINE }}
                       >
                         {conv.unreadCount > 9 ? "9+" : conv.unreadCount}
                       </span>
@@ -256,7 +373,7 @@ export function InstagramInbox({
       </section>
 
       <section
-        className="flex min-h-[20rem] flex-col rounded-2xl border bg-white"
+        className={`flex min-h-[20rem] flex-col rounded-2xl border bg-white max-md:min-h-0 max-md:rounded-none max-md:border-0 ${explicitSelection ? "max-md:h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] max-md:animate-in max-md:fade-in max-md:slide-in-from-right-4 max-md:duration-200" : "max-md:hidden"}`}
         style={{ borderColor: SAND }}
       >
         {!selected ? (
@@ -266,58 +383,86 @@ export function InstagramInbox({
         ) : (
           <>
             <header
-              className="border-b px-4 py-3"
+              className="flex items-center gap-2 border-b px-4 py-3 max-md:px-2 max-md:py-2"
               style={{ borderColor: "#EDE4D3" }}
             >
-              <p
-                className="truncate text-sm font-semibold"
-                style={{ color: FOREST }}
+              <Link
+                href="/instagram?tab=inbox"
+                aria-label={tThread("backToConversations")}
+                className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#0B0F0D] active:bg-[#EDE4D3] max-md:flex"
               >
-                {selected.username
-                  ? `@${selected.username}`
-                  : (selected.name ?? selected.igsid)}
-              </p>
-              {!demo && (
-                <p className="mt-0.5 text-xs opacity-70">
-                  {windowOpen && selected.windowExpiresAt
-                    ? t("windowOpen", {
-                        time: new Date(
-                          selected.windowExpiresAt
-                        ).toLocaleString(),
-                      })
-                    : t("windowClosed")}
+                <ArrowLeft className="h-5 w-5" aria-hidden />
+              </Link>
+              <span
+                aria-hidden
+                className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white max-md:flex"
+                style={{ background: PINE }}
+              >
+                {(selected.username ?? selected.name ?? "?")
+                  .charAt(0)
+                  .toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <p
+                  className="truncate text-sm font-semibold max-md:text-[15px]"
+                  style={{ color: FOREST }}
+                >
+                  {selected.username
+                    ? `@${selected.username}`
+                    : (selected.name ?? selected.igsid)}
                 </p>
-              )}
+                {!demo && (
+                  <p className="mt-0.5 truncate text-xs opacity-70">
+                    {windowOpen && selected.windowExpiresAt
+                      ? t("windowOpen", {
+                          time: new Date(
+                            selected.windowExpiresAt
+                          ).toLocaleString(),
+                        })
+                      : t("windowClosed")}
+                  </p>
+                )}
+              </div>
             </header>
-            <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-4">
+            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-4 py-4 max-md:bg-[#FFFAF0] max-md:px-3 max-md:py-3">
               {messages.length === 0 ? (
                 <p className="m-auto text-sm opacity-60">
                   {selected.lastMessagePreview ?? t("selectConversation")}
                 </p>
               ) : (
-                messages.map((message) => (
-                  <div
-                    key={message.id}
-                    className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm break-words whitespace-pre-wrap sm:max-w-[75%] ${
-                      message.direction === "outbound"
-                        ? "self-end text-white"
-                        : "self-start text-[#0B0F0D]"
-                    }`}
-                    style={{
-                      background:
-                        message.direction === "outbound" ? PINE : "#EDE4D3",
-                    }}
-                  >
-                    {message.body ?? `[${message.messageType}]`}
-                    <span className="mt-1 block text-[10px] opacity-70">
-                      {new Date(message.createdAt).toLocaleString()}
-                    </span>
+                messageGroups.map((group) => (
+                  <div key={group.day} className="flex flex-col gap-2 max-md:gap-1.5">
+                    <div className="mb-2 flex items-center justify-center">
+                      <span className="rounded-full bg-[#EDE4D3] px-3 py-1 text-[10px] font-medium opacity-80 max-md:rounded-lg max-md:bg-white max-md:py-1.5 max-md:text-[11px] max-md:opacity-100 max-md:shadow-sm">
+                        {group.label}
+                      </span>
+                    </div>
+                    {group.items.map((message) => (
+                      <div
+                        key={message.id}
+                        className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm break-words whitespace-pre-wrap max-md:max-w-[82%] max-md:px-2.5 max-md:py-1.5 max-md:shadow-sm sm:max-w-[75%] ${
+                          message.direction === "outbound"
+                            ? "self-end rounded-br-md bg-[#3E5A3F] text-white max-md:rounded-br-[4px]"
+                            : "self-start rounded-bl-md bg-[#EDE4D3] text-[#0B0F0D] max-md:rounded-bl-[4px] max-md:bg-white"
+                        }`}
+                      >
+                        {message.body ?? `[${message.messageType}]`}
+                        <span
+                          className={`mt-1 block text-[10px] opacity-70 ${message.direction === "outbound" ? "text-right" : ""}`}
+                        >
+                          {new Date(message.createdAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 ))
               )}
             </div>
             <div
-              className="border-t px-4 py-3"
+              className="border-t px-4 py-3 max-md:border-t-0 max-md:bg-[#FFFAF0] max-md:px-2 max-md:pt-1 max-md:pb-2"
               style={{ borderColor: "#EDE4D3" }}
             >
               {demo ? (

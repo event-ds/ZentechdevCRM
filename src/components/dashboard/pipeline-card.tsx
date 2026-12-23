@@ -42,7 +42,7 @@ export function PipelineCard({
   const pipelineName = pipelines.find((p) => p.id === pipelineId)?.name
 
   return (
-    <Card className="h-full">
+    <Card className="h-full max-md:rounded-2xl">
       <CardHeader>
         <CardTitle>{t('title')}</CardTitle>
         <CardDescription>{t('description')}</CardDescription>

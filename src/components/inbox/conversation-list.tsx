@@ -11,7 +11,7 @@ import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
 import { cn } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
 import { Search, ChevronDown, X, SquarePen } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow, isToday, isYesterday, differenceInCalendarDays } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
 import { Input } from "@/components/ui/input";
@@ -233,17 +233,17 @@ export function ConversationList({
     // w-full on mobile so the list occupies the whole viewport when it's
     // the single pane showing; fixed 320px on desktop where it shares the
     // row with the thread + contact sidebar.
-    <div className="flex h-full w-full flex-col border-r border-border bg-card lg:w-80">
+    <div className="flex h-full w-full flex-col border-r border-border bg-card max-md:border-r-0 max-md:bg-background lg:w-80">
       {/* Search + Filter */}
-      <div className="space-y-2 border-b border-border p-3">
+      <div className="space-y-2 border-b border-border p-3 max-md:space-y-3 max-md:border-b-0 max-md:px-4 max-md:pt-3 max-md:pb-2">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground max-md:left-4" />
             <Input
               value={search}
               onChange={handleSearchChange}
               placeholder={t("searchPlaceholder")}
-              className="border-border bg-muted pl-9 text-sm text-foreground placeholder-muted-foreground focus:border-primary/50"
+              className="border-border bg-muted pl-9 text-sm text-foreground placeholder-muted-foreground focus:border-primary/50 max-md:h-11 max-md:rounded-full max-md:border-transparent max-md:pl-11 max-md:focus:border-transparent"
             />
           </div>
           {onNewConversation && (
@@ -255,14 +255,36 @@ export function ConversationList({
               title={t("newMessage")}
               aria-label={t("newMessage")}
               onClick={onNewConversation}
-              className="shrink-0"
+              className="shrink-0 max-md:h-11 max-md:w-11 max-md:rounded-full max-md:border-transparent max-md:bg-brand-pine max-md:text-brand-floral max-md:hover:bg-brand-forest max-md:hover:text-brand-floral"
             >
               <SquarePen className="h-4 w-4" />
             </GatedButton>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1">
+        {/* Mobile filter chips (WhatsApp-style All / Unread) — same
+            filter state as the desktop dropdown below, which is hidden
+            on <md (with the tags/company pickers — desktop CRM filters). */}
+        <div className="flex items-center gap-2 md:hidden" role="group" aria-label={t("filterAll")}>
+          {(["all", "unread"] as InboxFilter[]).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+              className={cn(
+                "inline-flex min-h-9 touch-manipulation items-center rounded-full px-4 text-sm font-medium transition-colors",
+                filter === value
+                  ? "bg-brand-pine text-brand-floral"
+                  : "bg-muted text-muted-foreground active:bg-muted/70",
+              )}
+            >
+              {value === "all" ? t("filterAll") : t("filterUnread")}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1 max-md:hidden">
           <DropdownMenu>
             <DropdownMenuTrigger className="inline-flex items-center justify-center h-7 max-sm:h-10 gap-1 px-2 max-sm:px-2.5 text-xs text-muted-foreground hover:text-foreground rounded-md hover:bg-muted">
                 {activeFilter?.label ?? t("filterAll")}
@@ -463,9 +485,20 @@ function ConversationItem({
   t,
 }: ConversationItemProps) {
   const dateLocale = getDateLocale(useLocale());
+  const tThread = useTranslations("Inbox.messageThread");
   const contact = conversation.contact;
   const displayName = contact?.name || contact?.phone || t("unknown");
   const initials = displayName.charAt(0).toUpperCase();
+  // Mobile avatar shows up to two initials (WhatsApp-style); desktop
+  // keeps the single letter it has always shown.
+  const initialsMobile =
+    displayName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w.charAt(0).toUpperCase())
+      .join("") || initials;
+  const unread = conversation.unread_count > 0;
 
   const handleClick = useCallback(() => {
     onSelect(conversation);
@@ -477,49 +510,85 @@ function ConversationItem({
         addSuffix: false,
       })
     : "";
+  // WhatsApp-style stamp for mobile: time today, "Yesterday", weekday
+  // within the week, then a short date. Desktop keeps the relative
+  // "x minutes" label above.
+  const mobileTime = (() => {
+    if (!conversation.last_message_at) return "";
+    const d = new Date(conversation.last_message_at);
+    if (isToday(d)) return format(d, "HH:mm", { locale: dateLocale });
+    if (isYesterday(d)) return tThread("yesterday");
+    if (differenceInCalendarDays(new Date(), d) < 7)
+      return format(d, "EEE", { locale: dateLocale });
+    return format(d, "dd/MM/yy", { locale: dateLocale });
+  })();
 
   return (
     <button
       onClick={handleClick}
       className={cn(
-        "flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/50",
-        isActive && "border-l-2 border-primary bg-muted/70"
+        "relative flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/50",
+        "max-md:items-center max-md:gap-3 max-md:px-4 max-md:py-2.5 max-md:active:bg-muted/70",
+        // Inset row divider under the text column, WhatsApp-style.
+        "max-md:after:absolute max-md:after:right-0 max-md:after:bottom-0 max-md:after:left-[4.75rem] max-md:after:h-px max-md:after:bg-border/70",
+        isActive && "border-l-2 border-primary bg-muted/70 max-md:border-l-0"
       )}
     >
       {/* Avatar */}
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground max-md:h-12 max-md:w-12 max-md:bg-brand-pine max-md:text-base max-md:font-semibold max-md:text-brand-floral">
         {contact?.avatar_url ? (
           <img
             src={contact.avatar_url}
             alt={displayName}
-            className="h-10 w-10 rounded-full object-cover"
+            className="h-10 w-10 rounded-full object-cover max-md:h-12 max-md:w-12"
           />
         ) : (
-          initials
+          <>
+            <span className="max-md:hidden">{initials}</span>
+            <span className="md:hidden">{initialsMobile}</span>
+          </>
         )}
       </div>
 
       {/* Content */}
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-medium text-foreground">
+          <span
+            className={cn(
+              "truncate text-sm font-medium text-foreground max-md:text-[15px] max-md:font-semibold",
+              unread && "max-md:font-bold",
+            )}
+          >
             {displayName}
           </span>
-          <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo}</span>
+          <span className="shrink-0 text-[10px] text-muted-foreground max-md:hidden">{timeAgo}</span>
+          <span
+            className={cn(
+              "hidden shrink-0 text-xs text-muted-foreground max-md:block",
+              unread && "font-semibold text-brand-pine dark:text-brand-sage",
+            )}
+          >
+            {mobileTime}
+          </span>
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
-          <p className="truncate text-xs text-muted-foreground">
+          <p
+            className={cn(
+              "truncate text-xs text-muted-foreground max-md:text-sm",
+              unread && "max-md:font-medium max-md:text-foreground",
+            )}
+          >
             {conversation.last_message_text || t("noMessagesYet")}
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
             {conversation.unread_count > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground max-md:h-5 max-md:min-w-5 max-md:bg-brand-pine max-md:px-1.5 max-md:text-[11px] max-md:text-brand-floral">
                 {conversation.unread_count}
               </span>
             )}
             <span
               className={cn(
-                "h-2 w-2 rounded-full",
+                "h-2 w-2 rounded-full max-md:hidden",
                 STATUS_COLORS[conversation.status]
               )}
               title={conversation.status}

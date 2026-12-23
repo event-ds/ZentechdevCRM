@@ -309,7 +309,7 @@ export default function PipelinesPage() {
         </div>
         <div className="flex gap-3 overflow-hidden">
           {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-96 w-[85vw] max-w-72 shrink-0 animate-pulse rounded-xl bg-muted/50" />
+            <div key={i} className="h-96 w-[85vw] max-w-72 shrink-0 animate-pulse rounded-xl bg-muted/50 max-md:w-[calc(100vw-2rem)] max-md:max-w-none max-md:rounded-2xl" />
           ))}
         </div>
       </div>
@@ -317,14 +317,14 @@ export default function PipelinesPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-4 max-md:pb-20">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           {/* Pipeline selector dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors data-[popup-open]:bg-muted"
+              className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors data-[popup-open]:bg-muted max-md:rounded-full"
             >
               <GitBranch className="h-4 w-4 text-primary" />
               <span className="truncate font-semibold">
@@ -369,13 +369,13 @@ export default function PipelinesPage() {
           </DropdownMenu>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
+        <div className="flex flex-wrap items-center gap-2 max-md:[&>*:last-child]:hidden max-sm:w-full max-sm:[&>*]:flex-1">
           <GatedButton
             variant="outline"
             canAct={canEditSettings}
             gateReason={tGate("reasons.createPipelines")}
             onClick={() => setNewPipelineOpen(true)}
-            className="border-border bg-card text-foreground hover:bg-muted"
+            className="border-border bg-card text-foreground hover:bg-muted max-md:rounded-full"
           >
             <Plus className="mr-1 h-4 w-4" />
             {t("addPipeline")}
@@ -385,7 +385,7 @@ export default function PipelinesPage() {
             gateReason={tGate("reasons.createDeals")}
             disabled={!selectedPipelineId || stages.length === 0}
             onClick={() => handleAddDeal()}
-            className="bg-primary text-primary-foreground hover:bg-primary/90"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 max-md:hidden"
           >
             <Plus className="mr-1 h-4 w-4" />
             {t("addDeal")}
@@ -395,7 +395,7 @@ export default function PipelinesPage() {
 
       {/* Board */}
       {pipelines.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-20">
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-20 max-md:rounded-2xl">
           <GitBranch className="h-12 w-12 text-muted-foreground" />
           <h3 className="mt-4 text-lg font-medium text-foreground">
             {t("noPipelinesYet")}
@@ -415,7 +415,10 @@ export default function PipelinesPage() {
         </div>
       ) : (
         <>
-          <PipelineAnalytics stages={stages} deals={deals} />
+          <div className="max-md:[&>div]:rounded-2xl">
+            <PipelineAnalytics stages={stages} deals={deals} />
+          </div>
+          <div className="max-md:-mx-4 sm:max-md:-mx-6 sm:max-md:[&_.pipeline-scroll]:scroll-px-6 sm:max-md:[&_.pipeline-scroll]:px-6 sm:max-md:[&_.pipeline-scroll>*]:w-[calc(100vw-3rem)] max-md:[&_.pipeline-scroll]:snap-x max-md:[&_.pipeline-scroll]:snap-mandatory max-md:[&_.pipeline-scroll]:scroll-px-4 max-md:[&_.pipeline-scroll]:px-4 max-md:[&_.pipeline-scroll>*]:w-[calc(100vw-2rem)] max-md:[&_.pipeline-scroll>*]:max-w-none max-md:[&_.pipeline-scroll>*]:snap-center max-md:[&_.pipeline-scroll>*]:rounded-2xl">
           <PipelineBoard
             stages={stages}
             deals={deals}
@@ -423,6 +426,7 @@ export default function PipelinesPage() {
             onAddDeal={handleAddDeal}
             onEditDeal={handleEditDeal}
           />
+          </div>
         </>
       )}
 
@@ -492,6 +496,18 @@ export default function PipelinesPage() {
         defaultStageId={defaultStageId}
         onSaved={refreshDeals}
       />
+
+      {/* Mobile FAB — primary create, above the bottom tab bar. */}
+      <GatedButton
+        canAct={canCreateDeals}
+        gateReason={tGate("reasons.createDeals")}
+        disabled={!selectedPipelineId || stages.length === 0}
+        onClick={() => handleAddDeal()}
+        aria-label={t("addDeal")}
+        className="fixed right-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 size-14 rounded-full bg-primary p-0 text-primary-foreground shadow-lg shadow-black/25 transition-transform hover:bg-primary/90 active:scale-95 md:hidden"
+      >
+        <Plus className="h-6 w-6" />
+      </GatedButton>
     </div>
   );
 }
