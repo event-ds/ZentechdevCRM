@@ -176,6 +176,8 @@ export default async function InstagramPage({
   const statusMessage =
     ig === "connected"
       ? t("statusConnected")
+      : ig === "connected-subscribe-failed"
+        ? t("statusSubscribeFailed")
       : ig === "cancelled"
         ? t("statusCancelled")
         : ig === "error-already-connected"
@@ -361,7 +363,7 @@ export default async function InstagramPage({
                 status={setup.appId ? "done" : "missing"}
                 statusLabel={t(setup.appId ? "statusDone" : "statusMissing")}
                 label={t("checkAppId")}
-                detail="META_APP_ID · INSTAGRAM_APP_ID"
+                detail="META_APP_ID · META_INSTAGRAM_CONFIG_ID"
               />
               <ChecklistRow
                 status={setup.appSecret ? "done" : "missing"}
@@ -369,7 +371,7 @@ export default async function InstagramPage({
                   setup.appSecret ? "statusDone" : "statusMissing"
                 )}
                 label={t("checkAppSecret")}
-                detail="META_APP_SECRET · INSTAGRAM_APP_SECRET"
+                detail="META_APP_SECRET"
               />
               <ChecklistRow
                 status={setup.verifyToken ? "done" : "missing"}

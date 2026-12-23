@@ -1,41 +1,78 @@
 /**
- * Pure helpers for the Instagram API with Instagram Login.
+ * Pure helpers for the Instagram API with Unified Login.
  * No secrets, no network — unit-tested in instagram.test.ts.
  *
- * Instagram Login is the MVP route (see the Instagram DM plan):
- * no Facebook Page / Business portfolio required, tokens are
- * long-lived (~60 days) and refreshable, and every call goes to
- * graph.instagram.com instead of graph.facebook.com.
+ * Unified Login is Facebook Login for Business: the dashboard
+ * configuration (config_id) fixes assets/permissions, consent can
+ * start with Instagram or Facebook, the code exchanges for a
+ * Business Integration System User token, and every call goes to
+ * graph.facebook.com. No scope parameter is sent.
  */
 
 export const IG_GRAPH_VERSION =
   process.env.INSTAGRAM_GRAPH_VERSION?.trim() ||
   process.env.META_GRAPH_VERSION?.trim() ||
-  process.env.META_API_VERSION?.trim() ||
-  "v23.0";
+  "v27.0";
 
-export const IG_GRAPH_BASE = `https://graph.instagram.com/${IG_GRAPH_VERSION}`;
+export const IG_GRAPH_BASE = `https://graph.facebook.com/${IG_GRAPH_VERSION}`;
 
-/** Least-privilege scopes: profile/basic + messaging (incl. comment
- * private replies). Never request content publishing here. */
+/** Permissions the Unified Login configuration must grant. These are
+ * configured in Meta App Dashboard, never sent as a scope parameter:
+ * basic (assigned accounts/profile), manage_messages (DMs + comment
+ * private replies), manage_comments (optional public ack reply). */
 export const INSTAGRAM_SCOPES = [
-  "instagram_business_basic",
-  "instagram_business_manage_messages",
+  "instagram_basic",
+  "instagram_manage_messages",
+  "instagram_manage_comments",
 ] as const;
+
+/** ZenTechDev WA CRM Unified Login configuration. config_id is not a
+ * secret; META_INSTAGRAM_CONFIG_ID overrides it per deployment. */
+export const DEFAULT_INSTAGRAM_CONFIG_ID = "1922487092084567";
+
+export function resolveInstagramConfigId(
+  envValue: string | undefined
+): string {
+  return envValue?.trim() || DEFAULT_INSTAGRAM_CONFIG_ID;
+}
 
 export function buildInstagramOAuthUrl(opts: {
   appId: string;
+  configId: string;
   redirectUri: string;
   state: string;
 }): string {
   const params = new URLSearchParams({
     client_id: opts.appId,
+    config_id: opts.configId,
     redirect_uri: opts.redirectUri,
     response_type: "code",
-    scope: INSTAGRAM_SCOPES.join(","),
+    // Always offer both Instagram and Facebook sign-in choices.
+    prompt: "login",
     state: opts.state,
   });
-  return `https://www.instagram.com/oauth/authorize?${params}`;
+  return `https://www.facebook.com/dialog/oauth?${params}`;
+}
+
+export interface AssignedInstagramAccount {
+  id: string;
+  username: string | null;
+}
+
+/**
+ * Pick the account to connect from /me/assigned_instagram_accounts.
+ * One shared account connects directly; with several, only an exact
+ * match with the already-connected account is safe to auto-select.
+ */
+export function selectAssignedInstagramAccount(
+  accounts: AssignedInstagramAccount[],
+  preferredIgUserId?: string | null
+): AssignedInstagramAccount | null {
+  if (preferredIgUserId) {
+    const match = accounts.find((a) => a.id === preferredIgUserId);
+    if (match) return match;
+  }
+  return accounts.length === 1 ? accounts[0] : null;
 }
 
 /** Constant-time-ish OAuth state comparison (lengths checked first). */

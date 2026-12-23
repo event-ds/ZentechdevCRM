@@ -3,8 +3,12 @@ import crypto from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import {
+  DEFAULT_INSTAGRAM_CONFIG_ID,
+  IG_GRAPH_BASE,
   INSTAGRAM_SCOPES,
   buildInstagramOAuthUrl,
+  resolveInstagramConfigId,
+  selectAssignedInstagramAccount,
   buildPrivateReplyPayload,
   buildTextMessagePayload,
   isWindowOpen,
@@ -25,24 +29,51 @@ import {
   verifyInstagramSignature,
 } from "./webhook";
 
-describe("buildInstagramOAuthUrl", () => {
-  it("uses Instagram Login with least-privilege messaging scopes", () => {
+describe("buildInstagramOAuthUrl (Unified Login)", () => {
+  it("uses Facebook dialog with config_id and no scope parameter", () => {
     const url = new URL(
       buildInstagramOAuthUrl({
-        appId: "123",
+        appId: "1152921797711776",
+        configId: "1922487092084567",
         redirectUri: "https://crm.example.com/api/instagram/callback",
         state: "abc",
       })
     );
     expect(url.origin + url.pathname).toBe(
-      "https://www.instagram.com/oauth/authorize"
+      "https://www.facebook.com/dialog/oauth"
     );
-    expect(url.searchParams.get("scope")).toBe(INSTAGRAM_SCOPES.join(","));
-    expect(url.searchParams.get("scope")).toContain(
-      "instagram_business_manage_messages"
-    );
-    expect(url.searchParams.get("scope")).not.toContain("publish");
+    expect(url.searchParams.get("client_id")).toBe("1152921797711776");
+    expect(url.searchParams.get("config_id")).toBe("1922487092084567");
+    expect(url.searchParams.get("response_type")).toBe("code");
+    expect(url.searchParams.get("prompt")).toBe("login");
+    expect(url.searchParams.get("scope")).toBeNull();
     expect(url.searchParams.get("state")).toBe("abc");
+  });
+
+  it("config id falls back to the WA CRM configuration", () => {
+    expect(resolveInstagramConfigId(undefined)).toBe(
+      DEFAULT_INSTAGRAM_CONFIG_ID
+    );
+    expect(resolveInstagramConfigId("  ")).toBe(DEFAULT_INSTAGRAM_CONFIG_ID);
+    expect(resolveInstagramConfigId("999")).toBe("999");
+  });
+
+  it("graph host is graph.facebook.com with Unified permissions", () => {
+    expect(IG_GRAPH_BASE).toMatch(/^https:\/\/graph\.facebook\.com\//);
+    expect(INSTAGRAM_SCOPES).toEqual([
+      "instagram_basic",
+      "instagram_manage_messages",
+      "instagram_manage_comments",
+    ]);
+  });
+
+  it("assigned account selection never guesses between several", () => {
+    const a = { id: "1", username: "one" };
+    const b = { id: "2", username: "two" };
+    expect(selectAssignedInstagramAccount([a])).toEqual(a);
+    expect(selectAssignedInstagramAccount([a, b])).toBeNull();
+    expect(selectAssignedInstagramAccount([a, b], "2")).toEqual(b);
+    expect(selectAssignedInstagramAccount([], "2")).toBeNull();
   });
 });
 

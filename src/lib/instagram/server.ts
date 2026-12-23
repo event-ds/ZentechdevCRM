@@ -7,6 +7,9 @@ import {
   INSTAGRAM_SCOPES,
   buildPrivateReplyPayload,
   buildTextMessagePayload,
+  resolveInstagramConfigId,
+  selectAssignedInstagramAccount,
+  type AssignedInstagramAccount,
   isWindowOpen,
   windowExpiryFrom,
   type IgSendPayload,
@@ -24,13 +27,14 @@ import type {
 import type { IgWebhookEvent } from "./webhook";
 
 /**
- * Server-only Instagram channel (Instagram Login, official API).
+ * Server-only Instagram channel (Unified Login, official API).
  *
  * Env:
- *   META_APP_ID / META_APP_SECRET        — reused by default.
- *   INSTAGRAM_APP_ID / INSTAGRAM_APP_SECRET — optional override when
- *     the Instagram product lives in its own Meta app (the Instagram
- *     app id/secret from App Dashboard → Instagram → API setup).
+ *   META_APP_ID / META_APP_SECRET        — Meta app credentials
+ *     (Unified Login never uses separate Instagram app credentials).
+ *   META_INSTAGRAM_CONFIG_ID             — Facebook Login for
+ *     Business configuration id; falls back to the ZenTechDev WA CRM
+ *     configuration when unset (config_id is not a secret).
  *   INSTAGRAM_WEBHOOK_VERIFY_TOKEN       — operator-chosen string,
  *     pasted into the Meta webhook config; GET verification echoes
  *     the challenge only when it matches.
@@ -61,17 +65,25 @@ function firstSecret(raw: string | undefined): string | undefined {
 export function instagramCredentials(): {
   appId: string;
   appSecret: string;
+  configId: string;
 } | null {
   const appId =
-    process.env.INSTAGRAM_APP_ID?.trim() || process.env.META_APP_ID?.trim();
+    process.env.META_APP_ID?.trim() || process.env.INSTAGRAM_APP_ID?.trim();
   // META_APP_SECRET may be a comma-separated list and was previously
   // filled with a WhatsApp access token (EAA…) in this deployment —
   // only a 32-hex entry is a real app secret (meta-ads pattern).
   const appSecret =
-    firstSecret(process.env.INSTAGRAM_APP_SECRET) ??
-    firstSecret(process.env.META_APP_SECRET);
+    firstSecret(process.env.META_APP_SECRET) ??
+    firstSecret(process.env.INSTAGRAM_APP_SECRET);
   if (!appId || !appSecret) return null;
-  return { appId, appSecret };
+  return {
+    appId,
+    appSecret,
+    configId: resolveInstagramConfigId(
+      process.env.META_INSTAGRAM_CONFIG_ID ??
+        process.env.INSTAGRAM_CONFIG_ID
+    ),
+  };
 }
 
 export function instagramWebhookVerifyToken(): string | null {
@@ -81,6 +93,7 @@ export function instagramWebhookVerifyToken(): string | null {
 export interface InstagramSetupStatus {
   appId: boolean;
   appSecret: boolean;
+  configId: boolean;
   verifyToken: boolean;
 }
 
@@ -93,11 +106,13 @@ export interface InstagramSetupStatus {
 export function instagramSetupStatus(): InstagramSetupStatus {
   return {
     appId: Boolean(
-      process.env.INSTAGRAM_APP_ID?.trim() || process.env.META_APP_ID?.trim()
+      process.env.META_APP_ID?.trim() || process.env.INSTAGRAM_APP_ID?.trim()
     ),
     appSecret:
-      (firstSecret(process.env.INSTAGRAM_APP_SECRET) ??
-        firstSecret(process.env.META_APP_SECRET)) != null,
+      (firstSecret(process.env.META_APP_SECRET) ??
+        firstSecret(process.env.INSTAGRAM_APP_SECRET)) != null,
+    // Always resolvable: env override or the built-in WA CRM config.
+    configId: true,
     verifyToken: instagramWebhookVerifyToken() !== null,
   };
 }
@@ -405,7 +420,7 @@ export async function loadMessages(
 }
 
 // ---------------------------------------------------------------
-// Graph calls (Instagram Login host). Errors -> short codes only.
+// Graph calls (Unified Login: graph.facebook.com). Errors -> short codes only.
 // ---------------------------------------------------------------
 
 interface GraphErrorBody {
@@ -422,13 +437,17 @@ function graphErrorCode(status: number, body: GraphErrorBody | null): string {
 
 async function graphGet(
   path: string,
-  params: Record<string, string>
+  params: Record<string, string>,
+  token?: string
 ): Promise<Record<string, unknown>> {
   const url = new URL(`${IG_GRAPH_BASE}/${path}`);
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
   }
-  const res = await fetch(url, { cache: "no-store" });
+  const res = await fetch(url, {
+    cache: "no-store",
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
   const body = (await res.json().catch(() => null)) as
     (Record<string, unknown> & GraphErrorBody) | null;
   if (!res.ok || !body || body.error) {
@@ -443,10 +462,12 @@ async function graphPostJson(
   payload: IgSendPayload
 ): Promise<Record<string, unknown>> {
   const url = new URL(`${IG_GRAPH_BASE}/${path}`);
-  url.searchParams.set("access_token", token);
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify(payload),
     cache: "no-store",
   });
@@ -466,8 +487,11 @@ async function graphPostForm(
   const url = new URL(`${IG_GRAPH_BASE}/${path}`);
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ ...fields, access_token: token }),
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Authorization: `Bearer ${token}`,
+    },
+    body: new URLSearchParams(fields),
     cache: "no-store",
   });
   const body = (await res.json().catch(() => null)) as
@@ -479,57 +503,40 @@ async function graphPostForm(
 }
 
 /**
- * Authorization code -> short-lived token -> long-lived (~60 day)
- * token. Instagram appends "#_" to the returned code sometimes;
- * strip it before exchanging.
+ * Authorization code -> Business Integration System User token.
+ * Unified Login exchanges on graph.facebook.com with the Meta app
+ * id/secret (never Instagram app credentials); there is no second
+ * ig_exchange_token hop and no OAuth refresh grant. Lifetime comes
+ * from the dashboard configuration (expires_in may be absent for a
+ * non-expiring configuration).
  */
 export async function exchangeCodeForLongLivedToken(
   code: string,
   redirectUri: string
-): Promise<{
-  token: string;
-  expiresAt: string | null;
-  igUserId: string | null;
-}> {
+): Promise<{ token: string; expiresAt: string | null }> {
   const creds = instagramCredentials();
   if (!creds) throw new InstagramError("env_missing");
 
-  const shortRes = await fetch("https://api.instagram.com/oauth/access_token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: creds.appId,
-      client_secret: creds.appSecret,
-      grant_type: "authorization_code",
-      redirect_uri: redirectUri,
-      code: code.replace(/#_$/, ""),
-    }),
-    cache: "no-store",
-  });
-  const short = (await shortRes.json().catch(() => null)) as {
-    access_token?: string;
-    user_id?: string | number;
-  } | null;
-  if (!shortRes.ok || !short?.access_token) {
-    throw new InstagramError(`graph_${shortRes.status}`);
-  }
-
-  const long = await graphGet("access_token", {
-    grant_type: "ig_exchange_token",
+  const body = await graphGet("oauth/access_token", {
+    client_id: creds.appId,
     client_secret: creds.appSecret,
-    access_token: short.access_token,
+    redirect_uri: redirectUri,
+    code: code.replace(/#_$/, ""),
   });
   const token =
-    typeof long.access_token === "string" ? long.access_token : null;
+    typeof body.access_token === "string" && body.access_token
+      ? body.access_token
+      : null;
   if (!token) throw new InstagramError("no_token");
   const expiresIn =
-    typeof long.expires_in === "number" ? long.expires_in : null;
+    typeof body.expires_in === "number" && body.expires_in > 0
+      ? body.expires_in
+      : null;
   return {
     token,
     expiresAt: expiresIn
       ? new Date(Date.now() + expiresIn * 1000).toISOString()
       : null,
-    igUserId: short.user_id != null ? String(short.user_id) : null,
   };
 }
 
@@ -540,29 +547,87 @@ export interface InstagramProfile {
   profilePictureUrl: string | null;
 }
 
+/**
+ * Under Unified Login /me is the system user, not the Instagram
+ * account: discover shared accounts via assigned_instagram_accounts,
+ * select one (see selectAssignedInstagramAccount), then read its
+ * profile by id.
+ */
 export async function fetchInstagramProfile(
   token: string,
-  fallbackIgUserId: string | null
+  preferredIgUserId: string | null
 ): Promise<InstagramProfile> {
-  const body = await graphGet("me", {
-    fields: "user_id,username,account_type,profile_picture_url",
-    access_token: token,
-  });
-  const igUserId =
-    (body.user_id != null ? String(body.user_id) : null) ??
-    fallbackIgUserId ??
-    (body.id != null ? String(body.id) : null);
-  if (!igUserId) throw new InstagramError("no_ig_user");
+  const accounts: AssignedInstagramAccount[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const body = await graphGet(
+      "me/assigned_instagram_accounts",
+      {
+        fields: "id,username",
+        ...(after ? { after } : {}),
+      },
+      token
+    );
+    const data = Array.isArray(body.data) ? body.data : [];
+    for (const entry of data as Record<string, unknown>[]) {
+      if (entry.id != null) {
+        accounts.push({
+          id: String(entry.id),
+          username:
+            typeof entry.username === "string" ? entry.username : null,
+        });
+      }
+    }
+    const paging = body.paging as
+      | { cursors?: { after?: string } }
+      | undefined;
+    const next = paging?.cursors?.after;
+    if (!data.length || !next || next === after) break;
+    after = next;
+  }
+
+  if (accounts.length === 0) throw new InstagramError("no_ig_account_shared");
+  const selected = selectAssignedInstagramAccount(
+    accounts,
+    preferredIgUserId
+  );
+  if (!selected) throw new InstagramError("multiple_ig_accounts");
+
+  const profile = await graphGet(
+    encodeURIComponent(selected.id),
+    { fields: "id,username,name,profile_picture_url" },
+    token
+  );
   return {
-    igUserId,
-    username: typeof body.username === "string" ? body.username : null,
-    accountType:
-      typeof body.account_type === "string" ? body.account_type : null,
+    igUserId: selected.id,
+    username:
+      typeof profile.username === "string"
+        ? profile.username
+        : selected.username,
+    accountType: null,
     profilePictureUrl:
-      typeof body.profile_picture_url === "string"
-        ? body.profile_picture_url
+      typeof profile.profile_picture_url === "string"
+        ? profile.profile_picture_url
         : null,
   };
+}
+
+/**
+ * Subscribe this Instagram account to the app's webhooks. Verifying
+ * the callback in App Dashboard is not enough under Unified Login:
+ * each shared account needs its own subscribed_apps call with the
+ * system-user token, or messages/comments never arrive.
+ */
+export async function subscribeInstagramAccount(
+  token: string,
+  igUserId: string
+): Promise<void> {
+  const body = await graphPostForm(
+    `${encodeURIComponent(igUserId)}/subscribed_apps`,
+    token,
+    { subscribed_fields: "messages,comments" }
+  );
+  if (body.success !== true) throw new InstagramError("subscribe_failed");
 }
 
 export async function saveConnection(opts: {
@@ -571,6 +636,7 @@ export async function saveConnection(opts: {
   profile: InstagramProfile;
   token: string;
   expiresAt: string | null;
+  lastError?: string | null;
 }): Promise<{ issue: InstagramSetupIssue }> {
   const { error } = await admin()
     .from("ig_accounts")
@@ -585,7 +651,7 @@ export async function saveConnection(opts: {
         encrypted_access_token: encrypt(opts.token),
         token_expires_at: opts.expiresAt,
         scopes: INSTAGRAM_SCOPES.join(","),
-        last_error: null,
+        last_error: opts.lastError ?? null,
         last_synced_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       },
@@ -625,48 +691,12 @@ async function loadAccountRow(accountId: string): Promise<IgAccountRow | null> {
 }
 
 /**
- * Best-effort long-lived token refresh when expiry is within 7 days
- * (Meta requires the token to be >24h old and unexpired). Failure
- * keeps the current token; the send that follows surfaces any real
- * expiry as token_expired.
+ * Unified Login system-user tokens have no ig_refresh_token refresh;
+ * lifetime is set by the dashboard configuration. An invalid token
+ * surfaces as token_expired on send and needs a reconnect.
  */
 async function usableToken(row: IgAccountRow): Promise<string> {
-  const token = decrypt(row.encrypted_access_token);
-  const expiresAt = row.token_expires_at
-    ? Date.parse(row.token_expires_at)
-    : NaN;
-  const sevenDays = 7 * 24 * 60 * 60 * 1000;
-  if (!Number.isFinite(expiresAt) || expiresAt - Date.now() > sevenDays) {
-    return token;
-  }
-  if (expiresAt <= Date.now()) return token; // expired: refresh can't help
-  try {
-    const refreshed = await graphGet("refresh_access_token", {
-      grant_type: "ig_refresh_token",
-      access_token: token,
-    });
-    const next =
-      typeof refreshed.access_token === "string"
-        ? refreshed.access_token
-        : null;
-    if (!next) return token;
-    const expiresIn =
-      typeof refreshed.expires_in === "number" ? refreshed.expires_in : null;
-    await admin()
-      .from("ig_accounts")
-      .update({
-        encrypted_access_token: encrypt(next),
-        token_expires_at: expiresIn
-          ? new Date(Date.now() + expiresIn * 1000).toISOString()
-          : row.token_expires_at,
-        last_synced_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", row.id);
-    return next;
-  } catch {
-    return token;
-  }
+  return decrypt(row.encrypted_access_token);
 }
 
 async function sendPayload(
@@ -675,7 +705,7 @@ async function sendPayload(
 ): Promise<string | null> {
   const token = await usableToken(row);
   try {
-    const body = await graphPostJson("me/messages", token, payload);
+    const body = await graphPostJson(`${encodeURIComponent(row.ig_user_id)}/messages`, token, payload);
     await admin()
       .from("ig_accounts")
       .update({ last_error: null, last_synced_at: new Date().toISOString() })

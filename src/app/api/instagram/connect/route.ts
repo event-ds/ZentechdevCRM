@@ -10,8 +10,8 @@ import {
 
 export const STATE_COOKIE = "instagram_oauth_state";
 
-// GET /api/instagram/connect — start Instagram Login
-// (instagram_business_basic + instagram_business_manage_messages).
+// GET /api/instagram/connect — start Unified Login (Facebook Login
+// for Business; permissions/assets come from the config_id).
 export async function GET(request: NextRequest) {
   try {
     await requireRole("admin");
@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(
     buildInstagramOAuthUrl({
       appId: creds.appId,
+      configId: creds.configId,
       redirectUri: instagramRedirectUri(origin),
       state,
     })
