@@ -52,6 +52,14 @@
   --color-status-warning: var(--status-warning);
   --color-status-serious: var(--status-serious);
   --color-status-critical: var(--status-critical);
+  /* ZenTechDev brand palette (mirrors src/lib/brand.config.ts) */
+  --color-brand-floral: #fffaf0;
+  --color-brand-forest: #1f2a1f;
+  --color-brand-obsidian: #0b0f0d;
+  --color-brand-pine: #3e5a3f;
+  --color-brand-sage: #8ca98c;
+  --color-brand-sand: #d9c7a3;
+  --color-brand-bronze: #b08d57;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -92,69 +100,76 @@
 
 :root,
 html[data-mode="dark"] {
-  --background: #0B0F0D;
-  --foreground: oklch(0.985 0 0);
-  --card: #141A15;
-  --card-2: oklch(0.205 0.01 260);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.18 0.01 260);
-  --popover-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.22 0.01 260);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.22 0.01 260);
-  --muted-foreground: oklch(0.65 0.01 260);
-  --accent: oklch(0.22 0.01 260);
-  --accent-foreground: oklch(0.985 0 0);
+  --background: #0b0f0d;
+  --foreground: #fffaf0;
+  --card: #141a15;
+  --card-2: #1a241b;
+  --card-foreground: #fffaf0;
+  --popover: #161e17;
+  --popover-foreground: #fffaf0;
+  --secondary: #1f2a1f;
+  --secondary-foreground: #fffaf0;
+  --muted: #1a241b;
+  --muted-foreground: #a9bca6;
+  --accent: #1f2a1f;
+  --accent-foreground: #fffaf0;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: #3B3C36;
-  --input: oklch(0.28 0.01 260);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --border: #2e3a2e;
+  --input: #3a4a3a;
+  --chart-2: #8ca98c;
+  --chart-3: #b08d57;
+  --chart-4: #d9c7a3;
+  --chart-5: #3e5a3f;
   --radius: 0.625rem;
-  --sidebar: #0B0F0D;
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.22 0.01 260);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.28 0.01 260);
-  --status-good: #0ca30c;
+  --sidebar: #0b0f0d;
+  --sidebar-foreground: #fffaf0;
+  --sidebar-accent: #1f2a1f;
+  --sidebar-accent-foreground: #fffaf0;
+  --sidebar-border: #2a352a;
+  --status-good: #4caf6d;
   --status-warning: #fab219;
   --status-serious: #ec835a;
   --status-critical: #e05252;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px rgb(0 0 0 / 0.25);
+  --skeleton-base: #1a241b;
+  --skeleton-sheen: rgb(255 250 240 / 0.07);
 }
 
 html[data-mode="light"] {
-  --background: #FFFAF0;
-  --foreground: #0B0F0D;
-  --card: #FFFDF7;
-  --card-2: #F7F0DF;
-  --card-foreground: #0B0F0D;
-  --popover: #FFFDF7;
-  --popover-foreground: #0B0F0D;
-  --secondary: #EFE6D2;
-  --secondary-foreground: #1F2A1F;
-  --muted: #F3EBD8;
-  --muted-foreground: #4A4D44;
-  --accent: #E9EFE4;
-  --accent-foreground: #1F2A1F;
+  --background: #fffaf0;
+  --foreground: #0b0f0d;
+  --card: #fffdf7;
+  --card-2: #f7f0df;
+  --card-foreground: #0b0f0d;
+  --popover: #fffdf7;
+  --popover-foreground: #0b0f0d;
+  --secondary: #efe6d2;
+  --secondary-foreground: #1f2a1f;
+  --muted: #f3ebd8;
+  --muted-foreground: #4a4d44;
+  --accent: #e9efe4;
+  --accent-foreground: #1f2a1f;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: #E3D8BE;
-  --input: #D9C7A3;
-  --chart-2: #8CA98C;
-  --chart-3: #B08D57;
-  --chart-4: #3B3C36;
-  --chart-5: #D9C7A3;
+  --border: #e3d8be;
+  --input: #d9c7a3;
+  --chart-2: #8ca98c;
+  --chart-3: #b08d57;
+  --chart-4: #3b3c36;
+  --chart-5: #d9c7a3;
   --radius: 0.625rem;
-  --sidebar: #0B0F0D;
-  --sidebar-foreground: #FFFAF0;
-  --sidebar-accent: #1F2A1F;
-  --sidebar-accent-foreground: #FFFAF0;
-  --sidebar-border: #3B3C36;
-  --status-good: #2E6B34;
+  --sidebar: #0b0f0d;
+  --sidebar-foreground: #fffaf0;
+  --sidebar-accent: #1f2a1f;
+  --sidebar-accent-foreground: #fffaf0;
+  --sidebar-border: #3b3c36;
+  --status-good: #2e6b34;
   --status-warning: #946100;
   --status-serious: #c2532a;
   --status-critical: #c43232;
+  --card-shadow:
+    0 1px 2px rgb(31 42 31 / 0.06), 0 8px 24px rgb(31 42 31 / 0.07);
+  --skeleton-base: #efe6d2;
+  --skeleton-sheen: rgb(255 255 255 / 0.65);
 }
 
 /* ---- ACCENT: primary color ---- */
@@ -162,16 +177,26 @@ html[data-mode="light"] {
 /* ---- ACCENT: ZenTechDev (default) ---- */
 :root,
 html[data-theme="zentechdev"] {
-  --primary: #3E5A3F;
-  --primary-foreground: #FFFAF0;
-  --primary-hover: #1F2A1F;
+  --primary: #3e5a3f;
+  --primary-foreground: #fffaf0;
+  --primary-hover: #1f2a1f;
   --primary-soft: rgb(62 90 63 / 0.12);
   --primary-soft-2: rgb(62 90 63 / 0.22);
-  --ring: #B08D57;
-  --chart-1: #3E5A3F;
-  --sidebar-primary: #B08D57;
-  --sidebar-primary-foreground: #0B0F0D;
-  --sidebar-ring: #B08D57;
+  --ring: #b08d57;
+  --chart-1: #3e5a3f;
+  --sidebar-primary: #b08d57;
+  --sidebar-primary-foreground: #0b0f0d;
+  --sidebar-ring: #b08d57;
+}
+
+html[data-mode="dark"][data-theme="zentechdev"],
+:root:not([data-mode="light"])[data-theme="zentechdev"] {
+  --primary: #8ca98c;
+  --primary-foreground: #0b0f0d;
+  --primary-hover: #a9c2a9;
+  --primary-soft: rgb(140 169 140 / 0.16);
+  --primary-soft-2: rgb(140 169 140 / 0.26);
+  --chart-1: #8ca98c;
 }
 
 html[data-theme="violet"] {
@@ -258,4 +283,94 @@ html[data-theme="rose"] {
   }
 }
 /* ZenTechDev: Manrope headings, Inter body */
-h1,h2,h3,h4 { font-family: var(--font-heading), var(--font-sans), sans-serif; letter-spacing: -0.01em; }
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading), var(--font-sans), sans-serif;
+  letter-spacing: -0.01em;
+}
+
+/* ============================================================
+ * SHELL / MOBILE BASE GUARDS (Workstream A)
+ * ============================================================ */
+
+/* Consistent card surface token usage: .card-surface pairs the
+ * mode-aware shadow with the standard radius. Opt-in only. */
+.card-surface {
+  border-radius: 1rem;
+  box-shadow: var(--card-shadow);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  /* No rubber-band horizontal scroll / overflow at 360–430px from
+   * shell chrome; clip (not hidden) keeps position: sticky working. */
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Visible keyboard focus everywhere in the shell, even where a
+ * component sets outline-none. Inputs are excluded — they carry
+ * their own ring styles. */
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* iOS Safari auto-zooms when a focused field's font-size is < 16px.
+ * Floor form controls at 16px on small screens only; desktop keeps
+ * the designed sizes. Unlayered so it beats text-sm utilities. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* Loading skeleton shimmer (dashboard shell + any page). Geometry
+ * is set by the consumer so skeleton → content doesn't jump. */
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+.skeleton {
+  background-color: var(--skeleton-base);
+  background-image: linear-gradient(
+    100deg,
+    transparent 40%,
+    var(--skeleton-sheen) 50%,
+    transparent 60%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+/* Respect reduced-motion globally: no shimmer, ping, slide or spin
+ * loops; state changes become effectively instant. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton {
+    animation: none;
+    background-image: none;
+  }
+}

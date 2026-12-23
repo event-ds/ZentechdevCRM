@@ -89,14 +89,14 @@ export function CampaignsCard({ data }: { data: DashboardOverview | null }) {
                     })}
                   </span>
                 </div>
-                <dl className="mt-2 grid grid-cols-4 gap-0.5 overflow-hidden rounded-lg text-xs">
+                <dl className="mt-2 grid grid-cols-2 gap-0.5 min-[430px]:grid-cols-4 overflow-hidden rounded-lg text-xs">
                   {[
                     { label: t('delivered'), value: format.number(b.delivered) },
                     { label: t('read'), value: percent(ratio(b.read, b.delivered)) },
                     { label: t('replied'), value: percent(ratio(b.replied, b.delivered)) },
                     { label: t('failed'), value: format.number(b.failed) },
                   ].map((s) => (
-                    <div key={s.label} className="bg-muted/60 px-2 py-1.5">
+                    <div key={s.label} className="min-w-0 bg-muted/60 px-2 py-1.5">
                       <dd className="text-sm font-semibold text-foreground tabular-nums">{s.value}</dd>
                       <dt className="text-muted-foreground">{s.label}</dt>
                     </div>

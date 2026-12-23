@@ -101,7 +101,7 @@ export default async function AdsPage({
 
   return (
     <main
-      className="mx-auto max-w-6xl p-6"
+      className="mx-auto min-w-0 max-w-6xl p-6 max-sm:p-0"
       style={{ background: "#FFFAF0", color: "#0B0F0D" }}
     >
       <div className="flex flex-wrap items-center gap-3">
@@ -109,14 +109,14 @@ export default async function AdsPage({
           {t("title")}
         </h1>
         <span
-          className="rounded-full px-3 py-1 text-xs font-semibold text-white"
+          className="max-w-full truncate rounded-full px-3 py-1 text-xs font-semibold text-white"
           style={{ background: live ? "#3E5A3F" : "#B08D57" }}
         >
           {live && connection
             ? t("liveBadge", { account: connection.adAccountName })
             : t("demoBadge")}
         </span>
-        <div className="ml-auto">
+        <div className="ml-auto max-sm:ml-0 max-sm:w-full">
           <MetaAdsControls
             connected={Boolean(connection)}
             setupIssue={issue}
@@ -169,11 +169,11 @@ export default async function AdsPage({
         </p>
       )}
 
-      <section className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+      <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-6">
         {cards.map(([k, v]) => (
           <div
             key={k}
-            className="rounded-2xl border bg-white p-4"
+            className="min-w-0 rounded-2xl border bg-white p-3.5 sm:p-4"
             style={{ borderColor: "#D9C7A3" }}
           >
             <p
@@ -182,16 +182,16 @@ export default async function AdsPage({
             >
               {k}
             </p>
-            <p className="mt-1 text-2xl font-bold">{v}</p>
+            <p className="mt-1 text-xl font-bold break-words sm:text-2xl">{v}</p>
           </div>
         ))}
       </section>
 
       <section
-        className="mt-6 overflow-x-auto rounded-2xl border bg-white"
+        className="mt-6 overflow-x-auto overscroll-x-contain rounded-2xl border bg-white"
         style={{ borderColor: "#D9C7A3" }}
       >
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[44rem] text-sm">
           <thead style={{ background: "#1F2A1F", color: "#FFFAF0" }}>
             <tr>
               {[
@@ -214,7 +214,7 @@ export default async function AdsPage({
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="border-t" style={{ borderColor: "#EDE4D3" }}>
-                <td className="px-4 py-3 font-medium">{r.name}</td>
+                <td className="max-w-[14rem] truncate px-4 py-3 font-medium">{r.name}</td>
                 <td
                   className="px-4 py-3 capitalize"
                   style={{ color: r.status === "active" ? "#3E5A3F" : "#B08D57" }}

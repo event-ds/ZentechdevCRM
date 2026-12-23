@@ -1,1 +1,70 @@
-{"background_color":"#FFFAF0","description":"WhatsApp AI booking CRM by ZenTech Development","display":"standalone","icons":[{"sizes":"192x192","src":"/brand/icon-192.png","type":"image/png"},{"sizes":"512x512","src":"/brand/icon-512.png","type":"image/png"}],"name":"ZenTechDev CRM","short_name":"ZenTechDev","start_url":"/dashboard","theme_color":"#0B0F0D"}
+{
+  "background_color": "#0B0F0D",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "description": "WhatsApp AI booking CRM by ZenTech Development",
+  "dir": "ltr",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "/brand/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "/brand/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "192x192",
+      "src": "/brand/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "/brand/icon-512.png",
+      "type": "image/png"
+    }
+  ],
+  "id": "/",
+  "lang": "en",
+  "name": "ZenTechDev CRM",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "ZenTechDev",
+  "shortcuts": [
+    {
+      "icons": [
+        {
+          "sizes": "192x192",
+          "src": "/brand/icon-192.png",
+          "type": "image/png"
+        }
+      ],
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "url": "/dashboard"
+    },
+    {
+      "icons": [
+        {
+          "sizes": "192x192",
+          "src": "/brand/icon-192.png",
+          "type": "image/png"
+        }
+      ],
+      "name": "Inbox",
+      "short_name": "Inbox",
+      "url": "/inbox"
+    }
+  ],
+  "start_url": "/dashboard",
+  "theme_color": "#0B0F0D"
+}

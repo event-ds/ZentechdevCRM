@@ -13,15 +13,17 @@ import { useTranslations } from "next-intl";
  * moon shows in dark mode (click → go light); the label always names
  * the destination so screen-reader users hear what the click does.
  *
- * 40×40 hit target to match the header's other touch controls.
+ * 44×44 hit target to match the header's other touch controls.
  */
 export function ModeToggle({ className }: { className?: string }) {
   const t = useTranslations("ModeToggle");
   const tAppearance = useTranslations("Settings.appearance");
   const { mode, toggleMode } = useTheme();
   const goingTo = mode === "dark" ? "light" : "dark";
-  const switchLabel = t("switchMode", { mode: tAppearance(`modes.${goingTo}`) });
-  
+  const switchLabel = t("switchMode", {
+    mode: tAppearance(`modes.${goingTo}`),
+  });
+
   return (
     <button
       type="button"
@@ -29,8 +31,8 @@ export function ModeToggle({ className }: { className?: string }) {
       aria-label={switchLabel}
       title={switchLabel}
       className={cn(
-        "flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-        className,
+        "text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-ring flex h-11 w-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+        className
       )}
     >
       {mode === "dark" ? (

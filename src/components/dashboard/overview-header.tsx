@@ -81,8 +81,8 @@ export function OverviewHeader({
           </>
         ) : (
           <>
-            <Skeleton className="h-6 w-56" />
-            <Skeleton className="mt-2 h-4 w-80" />
+            <Skeleton className="h-6 w-56 max-w-full" />
+            <Skeleton className="mt-2 h-4 w-80 max-w-full" />
           </>
         )}
       </div>

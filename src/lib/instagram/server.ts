@@ -1,0 +1,1136 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+import { checkRateLimit } from "@/lib/rate-limit";
+import { decrypt, encrypt } from "@/lib/whatsapp/encryption";
+import {
+  IG_GRAPH_BASE,
+  INSTAGRAM_SCOPES,
+  buildPrivateReplyPayload,
+  buildTextMessagePayload,
+  isWindowOpen,
+  windowExpiryFrom,
+  type IgSendPayload,
+} from "./graph";
+import { findMatchingRule } from "./keyword";
+import type {
+  IgCommentEvent,
+  IgCommentRule,
+  IgCommentRuleInput,
+  IgConversationSummary,
+  IgMessageRow,
+  InstagramConnection,
+  InstagramSetupIssue,
+} from "./types";
+import type { IgWebhookEvent } from "./webhook";
+
+/**
+ * Server-only Instagram channel (Instagram Login, official API).
+ *
+ * Env:
+ *   META_APP_ID / META_APP_SECRET        — reused by default.
+ *   INSTAGRAM_APP_ID / INSTAGRAM_APP_SECRET — optional override when
+ *     the Instagram product lives in its own Meta app (the Instagram
+ *     app id/secret from App Dashboard → Instagram → API setup).
+ *   INSTAGRAM_WEBHOOK_VERIFY_TOKEN       — operator-chosen string,
+ *     pasted into the Meta webhook config; GET verification echoes
+ *     the challenge only when it matches.
+ *
+ * Tokens are stored AES-256-GCM encrypted (ENCRYPTION_KEY keyring) in
+ * ig_accounts (migration 076) and only decrypted here. Nothing in
+ * this module returns a token/secret, and Graph errors collapse to
+ * short codes so payloads (which can echo token fragments) never leak.
+ *
+ * Graceful degradation: every loader returns a setup issue
+ * ("env" | "table") instead of throwing when configuration or the
+ * migration is missing, mirroring src/lib/meta-ads/server.ts.
+ */
+
+export class InstagramError extends Error {
+  constructor(readonly code: string) {
+    super(code);
+  }
+}
+
+function firstSecret(raw: string | undefined): string | undefined {
+  return (raw ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .find((s) => /^[0-9a-fA-F]{32}$/.test(s));
+}
+
+export function instagramCredentials(): {
+  appId: string;
+  appSecret: string;
+} | null {
+  const appId =
+    process.env.INSTAGRAM_APP_ID?.trim() || process.env.META_APP_ID?.trim();
+  // META_APP_SECRET may be a comma-separated list and was previously
+  // filled with a WhatsApp access token (EAA…) in this deployment —
+  // only a 32-hex entry is a real app secret (meta-ads pattern).
+  const appSecret =
+    firstSecret(process.env.INSTAGRAM_APP_SECRET) ??
+    firstSecret(process.env.META_APP_SECRET);
+  if (!appId || !appSecret) return null;
+  return { appId, appSecret };
+}
+
+export function instagramWebhookVerifyToken(): string | null {
+  return process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN?.trim() || null;
+}
+
+function siteBase(origin: string): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL?.trim() || origin).replace(
+    /\/$/,
+    ""
+  );
+}
+
+export function instagramRedirectUri(origin: string): string {
+  return `${siteBase(origin)}/api/instagram/callback`;
+}
+
+export function instagramWebhookUrl(origin: string): string {
+  return `${siteBase(origin)}/api/instagram/webhook`;
+}
+
+let _admin: SupabaseClient | null = null;
+function admin(): SupabaseClient {
+  _admin ??= createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+  return _admin;
+}
+
+const IG_TABLES =
+  /ig_accounts|ig_contacts|ig_conversations|ig_messages|ig_comment_rules|ig_comment_events/;
+
+function isMissingTable(
+  error: { code?: string; message?: string } | null
+): boolean {
+  if (!error) return false;
+  return (
+    error.code === "42P01" ||
+    error.code === "PGRST205" ||
+    (IG_TABLES.test(error.message ?? "") &&
+      /(does not exist|schema cache|not find)/i.test(error.message ?? ""))
+  );
+}
+
+function isUniqueViolation(
+  error: { code?: string; message?: string } | null
+): boolean {
+  return error?.code === "23505";
+}
+
+// ---------------------------------------------------------------
+// Row shapes (service-role reads; token column only where needed)
+// ---------------------------------------------------------------
+
+interface IgAccountRow {
+  id: string;
+  account_id: string;
+  ig_user_id: string;
+  username: string | null;
+  account_type: string | null;
+  profile_picture_url: string | null;
+  encrypted_access_token: string;
+  token_expires_at: string | null;
+  last_synced_at: string | null;
+  last_error: string | null;
+}
+
+const CONNECTION_COLUMNS =
+  "ig_user_id, username, account_type, profile_picture_url, token_expires_at, last_synced_at, last_error";
+
+function toConnection(
+  row: Omit<IgAccountRow, "id" | "account_id" | "encrypted_access_token">
+): InstagramConnection {
+  return {
+    igUserId: row.ig_user_id,
+    username: row.username,
+    accountType: row.account_type,
+    profilePictureUrl: row.profile_picture_url,
+    tokenExpiresAt: row.token_expires_at,
+    lastSyncedAt: row.last_synced_at,
+    lastError: row.last_error,
+  };
+}
+
+interface RuleRow {
+  id: string;
+  name: string;
+  keyword: string;
+  match_type: "exact" | "contains";
+  media_id: string | null;
+  public_reply_text: string | null;
+  private_dm_text: string;
+  button_title: string | null;
+  button_url: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+const RULE_COLUMNS =
+  "id, name, keyword, match_type, media_id, public_reply_text, private_dm_text, button_title, button_url, is_active, created_at, updated_at";
+
+function toRule(row: RuleRow): IgCommentRule {
+  return {
+    id: row.id,
+    name: row.name,
+    keyword: row.keyword,
+    matchType: row.match_type,
+    mediaId: row.media_id,
+    publicReplyText: row.public_reply_text,
+    privateDmText: row.private_dm_text,
+    buttonTitle: row.button_title,
+    buttonUrl: row.button_url,
+    isActive: row.is_active,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+// ---------------------------------------------------------------
+// Loaders for the /instagram page
+// ---------------------------------------------------------------
+
+export interface InstagramPageData {
+  connection: InstagramConnection | null;
+  issue: InstagramSetupIssue;
+  conversations: IgConversationSummary[];
+  rules: IgCommentRule[];
+  events: IgCommentEvent[];
+}
+
+export async function loadInstagramPageData(
+  accountId: string
+): Promise<InstagramPageData> {
+  const empty: InstagramPageData = {
+    connection: null,
+    issue: instagramCredentials() ? null : "env",
+    conversations: [],
+    rules: [],
+    events: [],
+  };
+  const db = admin();
+  const [connRes, convRes, rulesRes, eventsRes] = await Promise.all([
+    db
+      .from("ig_accounts")
+      .select(CONNECTION_COLUMNS)
+      .eq("account_id", accountId)
+      .maybeSingle(),
+    db
+      .from("ig_conversations")
+      .select(
+        "id, ig_contact_id, last_message_at, last_message_preview, unread_count"
+      )
+      .eq("account_id", accountId)
+      .order("last_message_at", { ascending: false, nullsFirst: false })
+      .limit(100),
+    db
+      .from("ig_comment_rules")
+      .select(RULE_COLUMNS)
+      .eq("account_id", accountId)
+      .order("created_at", { ascending: true }),
+    db
+      .from("ig_comment_events")
+      .select(
+        "id, rule_id, comment_id, media_id, commenter_username, comment_text, status, error, created_at"
+      )
+      .eq("account_id", accountId)
+      .order("created_at", { ascending: false })
+      .limit(50),
+  ]);
+
+  const firstError =
+    connRes.error ?? convRes.error ?? rulesRes.error ?? eventsRes.error;
+  if (firstError) {
+    if (isMissingTable(firstError)) return { ...empty, issue: "table" };
+    console.error(
+      "[instagram] page load failed:",
+      firstError.code ?? "unknown"
+    );
+    return empty;
+  }
+
+  const conversations: IgConversationSummary[] = [];
+  const convRows = (convRes.data ?? []) as {
+    id: string;
+    ig_contact_id: string;
+    last_message_at: string | null;
+    last_message_preview: string | null;
+    unread_count: number;
+  }[];
+  if (convRows.length > 0) {
+    const { data: contacts } = await db
+      .from("ig_contacts")
+      .select("id, igsid, username, name, window_expires_at")
+      .in(
+        "id",
+        convRows.map((c) => c.ig_contact_id)
+      );
+    const byId = new Map(
+      (
+        (contacts ?? []) as {
+          id: string;
+          igsid: string;
+          username: string | null;
+          name: string | null;
+          window_expires_at: string | null;
+        }[]
+      ).map((c) => [c.id, c])
+    );
+    for (const conv of convRows) {
+      const contact = byId.get(conv.ig_contact_id);
+      if (!contact) continue;
+      conversations.push({
+        id: conv.id,
+        contactId: contact.id,
+        igsid: contact.igsid,
+        username: contact.username,
+        name: contact.name,
+        lastMessageAt: conv.last_message_at,
+        lastMessagePreview: conv.last_message_preview,
+        unreadCount: conv.unread_count,
+        windowExpiresAt: contact.window_expires_at,
+      });
+    }
+  }
+
+  return {
+    connection: connRes.data
+      ? toConnection(
+          connRes.data as Omit<
+            IgAccountRow,
+            "id" | "account_id" | "encrypted_access_token"
+          >
+        )
+      : null,
+    issue: instagramCredentials() ? null : "env",
+    conversations,
+    rules: ((rulesRes.data ?? []) as RuleRow[]).map(toRule),
+    events: (
+      (eventsRes.data ?? []) as {
+        id: string;
+        rule_id: string | null;
+        comment_id: string;
+        media_id: string | null;
+        commenter_username: string | null;
+        comment_text: string | null;
+        status: IgCommentEvent["status"];
+        error: string | null;
+        created_at: string;
+      }[]
+    ).map((e) => ({
+      id: e.id,
+      ruleId: e.rule_id,
+      commentId: e.comment_id,
+      mediaId: e.media_id,
+      commenterUsername: e.commenter_username,
+      commentText: e.comment_text,
+      status: e.status,
+      error: e.error,
+      createdAt: e.created_at,
+    })),
+  };
+}
+
+export async function loadMessages(
+  accountId: string,
+  conversationId: string
+): Promise<IgMessageRow[]> {
+  const { data, error } = await admin()
+    .from("ig_messages")
+    .select(
+      "id, conversation_id, mid, direction, body, message_type, created_at"
+    )
+    .eq("account_id", accountId)
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: true })
+    .limit(200);
+  if (error) {
+    if (!isMissingTable(error)) {
+      console.error(
+        "[instagram] messages load failed:",
+        error.code ?? "unknown"
+      );
+    }
+    return [];
+  }
+  return (
+    (data ?? []) as {
+      id: string;
+      conversation_id: string;
+      mid: string | null;
+      direction: "inbound" | "outbound";
+      body: string | null;
+      message_type: string;
+      created_at: string;
+    }[]
+  ).map((m) => ({
+    id: m.id,
+    conversationId: m.conversation_id,
+    mid: m.mid,
+    direction: m.direction,
+    body: m.body,
+    messageType: m.message_type,
+    createdAt: m.created_at,
+  }));
+}
+
+// ---------------------------------------------------------------
+// Graph calls (Instagram Login host). Errors -> short codes only.
+// ---------------------------------------------------------------
+
+interface GraphErrorBody {
+  error?: { code?: number; type?: string };
+  error_type?: string;
+  code?: number;
+}
+
+function graphErrorCode(status: number, body: GraphErrorBody | null): string {
+  const code = body?.error?.code ?? body?.code;
+  if (code === 190) return "token_expired";
+  return `graph_${code ?? status}`;
+}
+
+async function graphGet(
+  path: string,
+  params: Record<string, string>
+): Promise<Record<string, unknown>> {
+  const url = new URL(`${IG_GRAPH_BASE}/${path}`);
+  for (const [key, value] of Object.entries(params)) {
+    url.searchParams.set(key, value);
+  }
+  const res = await fetch(url, { cache: "no-store" });
+  const body = (await res.json().catch(() => null)) as
+    (Record<string, unknown> & GraphErrorBody) | null;
+  if (!res.ok || !body || body.error) {
+    throw new InstagramError(graphErrorCode(res.status, body));
+  }
+  return body;
+}
+
+async function graphPostJson(
+  path: string,
+  token: string,
+  payload: IgSendPayload
+): Promise<Record<string, unknown>> {
+  const url = new URL(`${IG_GRAPH_BASE}/${path}`);
+  url.searchParams.set("access_token", token);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+  const body = (await res.json().catch(() => null)) as
+    (Record<string, unknown> & GraphErrorBody) | null;
+  if (!res.ok || !body || body.error) {
+    throw new InstagramError(graphErrorCode(res.status, body));
+  }
+  return body;
+}
+
+async function graphPostForm(
+  path: string,
+  token: string,
+  fields: Record<string, string>
+): Promise<Record<string, unknown>> {
+  const url = new URL(`${IG_GRAPH_BASE}/${path}`);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ ...fields, access_token: token }),
+    cache: "no-store",
+  });
+  const body = (await res.json().catch(() => null)) as
+    (Record<string, unknown> & GraphErrorBody) | null;
+  if (!res.ok || !body || body.error) {
+    throw new InstagramError(graphErrorCode(res.status, body));
+  }
+  return body;
+}
+
+/**
+ * Authorization code -> short-lived token -> long-lived (~60 day)
+ * token. Instagram appends "#_" to the returned code sometimes;
+ * strip it before exchanging.
+ */
+export async function exchangeCodeForLongLivedToken(
+  code: string,
+  redirectUri: string
+): Promise<{
+  token: string;
+  expiresAt: string | null;
+  igUserId: string | null;
+}> {
+  const creds = instagramCredentials();
+  if (!creds) throw new InstagramError("env_missing");
+
+  const shortRes = await fetch("https://api.instagram.com/oauth/access_token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: creds.appId,
+      client_secret: creds.appSecret,
+      grant_type: "authorization_code",
+      redirect_uri: redirectUri,
+      code: code.replace(/#_$/, ""),
+    }),
+    cache: "no-store",
+  });
+  const short = (await shortRes.json().catch(() => null)) as {
+    access_token?: string;
+    user_id?: string | number;
+  } | null;
+  if (!shortRes.ok || !short?.access_token) {
+    throw new InstagramError(`graph_${shortRes.status}`);
+  }
+
+  const long = await graphGet("access_token", {
+    grant_type: "ig_exchange_token",
+    client_secret: creds.appSecret,
+    access_token: short.access_token,
+  });
+  const token =
+    typeof long.access_token === "string" ? long.access_token : null;
+  if (!token) throw new InstagramError("no_token");
+  const expiresIn =
+    typeof long.expires_in === "number" ? long.expires_in : null;
+  return {
+    token,
+    expiresAt: expiresIn
+      ? new Date(Date.now() + expiresIn * 1000).toISOString()
+      : null,
+    igUserId: short.user_id != null ? String(short.user_id) : null,
+  };
+}
+
+export interface InstagramProfile {
+  igUserId: string;
+  username: string | null;
+  accountType: string | null;
+  profilePictureUrl: string | null;
+}
+
+export async function fetchInstagramProfile(
+  token: string,
+  fallbackIgUserId: string | null
+): Promise<InstagramProfile> {
+  const body = await graphGet("me", {
+    fields: "user_id,username,account_type,profile_picture_url",
+    access_token: token,
+  });
+  const igUserId =
+    (body.user_id != null ? String(body.user_id) : null) ??
+    fallbackIgUserId ??
+    (body.id != null ? String(body.id) : null);
+  if (!igUserId) throw new InstagramError("no_ig_user");
+  return {
+    igUserId,
+    username: typeof body.username === "string" ? body.username : null,
+    accountType:
+      typeof body.account_type === "string" ? body.account_type : null,
+    profilePictureUrl:
+      typeof body.profile_picture_url === "string"
+        ? body.profile_picture_url
+        : null,
+  };
+}
+
+export async function saveConnection(opts: {
+  accountId: string;
+  userId: string;
+  profile: InstagramProfile;
+  token: string;
+  expiresAt: string | null;
+}): Promise<{ issue: InstagramSetupIssue }> {
+  const { error } = await admin()
+    .from("ig_accounts")
+    .upsert(
+      {
+        account_id: opts.accountId,
+        connected_by: opts.userId,
+        ig_user_id: opts.profile.igUserId,
+        username: opts.profile.username,
+        account_type: opts.profile.accountType,
+        profile_picture_url: opts.profile.profilePictureUrl,
+        encrypted_access_token: encrypt(opts.token),
+        token_expires_at: opts.expiresAt,
+        scopes: INSTAGRAM_SCOPES.join(","),
+        last_error: null,
+        last_synced_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "account_id" }
+    );
+  if (error) {
+    if (isMissingTable(error)) return { issue: "table" };
+    if (isUniqueViolation(error)) {
+      // Same Instagram account already wired to another CRM account.
+      throw new InstagramError("ig_already_connected");
+    }
+    console.error(
+      "[instagram] connection save failed:",
+      error.code ?? "unknown"
+    );
+    throw new InstagramError("save_failed");
+  }
+  return { issue: null };
+}
+
+export async function deleteConnection(accountId: string): Promise<void> {
+  // Rules survive (ig_account_id SET NULL); contacts/conversations/
+  // messages cascade with the ig_accounts row.
+  await admin().from("ig_accounts").delete().eq("account_id", accountId);
+}
+
+async function loadAccountRow(accountId: string): Promise<IgAccountRow | null> {
+  const { data, error } = await admin()
+    .from("ig_accounts")
+    .select(
+      "id, account_id, ig_user_id, username, account_type, profile_picture_url, encrypted_access_token, token_expires_at, last_synced_at, last_error"
+    )
+    .eq("account_id", accountId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return data as IgAccountRow;
+}
+
+/**
+ * Best-effort long-lived token refresh when expiry is within 7 days
+ * (Meta requires the token to be >24h old and unexpired). Failure
+ * keeps the current token; the send that follows surfaces any real
+ * expiry as token_expired.
+ */
+async function usableToken(row: IgAccountRow): Promise<string> {
+  const token = decrypt(row.encrypted_access_token);
+  const expiresAt = row.token_expires_at
+    ? Date.parse(row.token_expires_at)
+    : NaN;
+  const sevenDays = 7 * 24 * 60 * 60 * 1000;
+  if (!Number.isFinite(expiresAt) || expiresAt - Date.now() > sevenDays) {
+    return token;
+  }
+  if (expiresAt <= Date.now()) return token; // expired: refresh can't help
+  try {
+    const refreshed = await graphGet("refresh_access_token", {
+      grant_type: "ig_refresh_token",
+      access_token: token,
+    });
+    const next =
+      typeof refreshed.access_token === "string"
+        ? refreshed.access_token
+        : null;
+    if (!next) return token;
+    const expiresIn =
+      typeof refreshed.expires_in === "number" ? refreshed.expires_in : null;
+    await admin()
+      .from("ig_accounts")
+      .update({
+        encrypted_access_token: encrypt(next),
+        token_expires_at: expiresIn
+          ? new Date(Date.now() + expiresIn * 1000).toISOString()
+          : row.token_expires_at,
+        last_synced_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", row.id);
+    return next;
+  } catch {
+    return token;
+  }
+}
+
+async function sendPayload(
+  row: IgAccountRow,
+  payload: IgSendPayload
+): Promise<string | null> {
+  const token = await usableToken(row);
+  try {
+    const body = await graphPostJson("me/messages", token, payload);
+    await admin()
+      .from("ig_accounts")
+      .update({ last_error: null, last_synced_at: new Date().toISOString() })
+      .eq("id", row.id);
+    return typeof body.message_id === "string" ? body.message_id : null;
+  } catch (err) {
+    const code = err instanceof InstagramError ? err.code : "send_failed";
+    await admin()
+      .from("ig_accounts")
+      .update({ last_error: code, updated_at: new Date().toISOString() })
+      .eq("id", row.id);
+    throw err instanceof InstagramError ? err : new InstagramError(code);
+  }
+}
+
+// ---------------------------------------------------------------
+// Contacts / conversations / messages
+// ---------------------------------------------------------------
+
+interface ContactRow {
+  id: string;
+  igsid: string;
+  username: string | null;
+  window_expires_at: string | null;
+}
+
+async function upsertContact(
+  row: IgAccountRow,
+  igsid: string,
+  opts: { username?: string | null; inboundAt?: Date } = {}
+): Promise<ContactRow> {
+  const patch: Record<string, unknown> = {
+    account_id: row.account_id,
+    ig_account_id: row.id,
+    igsid,
+    updated_at: new Date().toISOString(),
+  };
+  if (opts.username) patch.username = opts.username;
+  if (opts.inboundAt) {
+    patch.last_inbound_at = opts.inboundAt.toISOString();
+    patch.window_expires_at = windowExpiryFrom(opts.inboundAt);
+  }
+  const { data, error } = await admin()
+    .from("ig_contacts")
+    .upsert(patch, { onConflict: "ig_account_id,igsid" })
+    .select("id, igsid, username, window_expires_at")
+    .single();
+  if (error || !data) throw new InstagramError("contact_save_failed");
+  return data as ContactRow;
+}
+
+interface ConversationRow {
+  id: string;
+  unread_count: number;
+}
+
+async function upsertConversation(
+  row: IgAccountRow,
+  contactId: string
+): Promise<ConversationRow> {
+  const { data, error } = await admin()
+    .from("ig_conversations")
+    .upsert(
+      {
+        account_id: row.account_id,
+        ig_account_id: row.id,
+        ig_contact_id: contactId,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "ig_contact_id" }
+    )
+    .select("id, unread_count")
+    .single();
+  if (error || !data) throw new InstagramError("conversation_save_failed");
+  return data as ConversationRow;
+}
+
+async function recordMessage(opts: {
+  row: IgAccountRow;
+  conversationId: string;
+  contactId: string;
+  mid: string | null;
+  direction: "inbound" | "outbound";
+  senderId: string | null;
+  recipientId: string | null;
+  body: string | null;
+  messageType?: string;
+}): Promise<"inserted" | "duplicate"> {
+  const { error } = await admin()
+    .from("ig_messages")
+    .insert({
+      account_id: opts.row.account_id,
+      ig_account_id: opts.row.id,
+      conversation_id: opts.conversationId,
+      contact_id: opts.contactId,
+      mid: opts.mid,
+      direction: opts.direction,
+      sender_id: opts.senderId,
+      recipient_id: opts.recipientId,
+      body: opts.body,
+      message_type: opts.messageType ?? "text",
+    });
+  if (error) {
+    if (isUniqueViolation(error)) return "duplicate";
+    throw new InstagramError("message_save_failed");
+  }
+  return "inserted";
+}
+
+async function touchConversation(
+  conversationId: string,
+  preview: string | null,
+  unreadCount?: number
+): Promise<void> {
+  const patch: Record<string, unknown> = {
+    last_message_at: new Date().toISOString(),
+    last_message_preview: preview?.slice(0, 200) ?? null,
+    updated_at: new Date().toISOString(),
+  };
+  if (unreadCount !== undefined) patch.unread_count = unreadCount;
+  await admin().from("ig_conversations").update(patch).eq("id", conversationId);
+}
+
+/**
+ * Human reply from the CRM thread. Enforces the 24-hour window
+ * before calling Meta (outside it Meta rejects anyway; failing here
+ * gives the UI a clear window_closed code instead of a Graph error).
+ */
+export async function replyToConversation(opts: {
+  accountId: string;
+  conversationId: string;
+  text: string;
+}): Promise<{ mid: string | null }> {
+  const row = await loadAccountRow(opts.accountId);
+  if (!row) throw new InstagramError("not_connected");
+
+  const { data: conv } = await admin()
+    .from("ig_conversations")
+    .select("id, ig_contact_id")
+    .eq("account_id", opts.accountId)
+    .eq("id", opts.conversationId)
+    .maybeSingle();
+  if (!conv) throw new InstagramError("conversation_not_found");
+  const { data: contact } = await admin()
+    .from("ig_contacts")
+    .select("id, igsid, username, window_expires_at")
+    .eq("id", (conv as { ig_contact_id: string }).ig_contact_id)
+    .maybeSingle();
+  if (!contact) throw new InstagramError("conversation_not_found");
+  const contactRow = contact as ContactRow;
+  if (!isWindowOpen(contactRow.window_expires_at)) {
+    throw new InstagramError("window_closed");
+  }
+
+  const mid = await sendPayload(
+    row,
+    buildTextMessagePayload(contactRow.igsid, opts.text)
+  );
+  await recordMessage({
+    row,
+    conversationId: opts.conversationId,
+    contactId: contactRow.id,
+    mid,
+    direction: "outbound",
+    senderId: row.ig_user_id,
+    recipientId: contactRow.igsid,
+    body: opts.text,
+  });
+  await touchConversation(opts.conversationId, opts.text, 0);
+  return { mid };
+}
+
+// ---------------------------------------------------------------
+// Comment-to-DM rules CRUD (admin-gated at the API layer)
+// ---------------------------------------------------------------
+
+function ruleColumns(input: IgCommentRuleInput): Record<string, unknown> {
+  return {
+    name: input.name,
+    keyword: input.keyword,
+    match_type: input.matchType,
+    media_id: input.mediaId,
+    public_reply_text: input.publicReplyText,
+    private_dm_text: input.privateDmText,
+    button_title: input.buttonTitle,
+    button_url: input.buttonUrl,
+    is_active: input.isActive,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export async function createRule(opts: {
+  accountId: string;
+  userId: string;
+  input: IgCommentRuleInput;
+}): Promise<{ rule: IgCommentRule | null; issue: InstagramSetupIssue }> {
+  const accountRow = await loadAccountRow(opts.accountId);
+  const { data, error } = await admin()
+    .from("ig_comment_rules")
+    .insert({
+      account_id: opts.accountId,
+      ig_account_id: accountRow?.id ?? null,
+      created_by: opts.userId,
+      ...ruleColumns(opts.input),
+    })
+    .select(RULE_COLUMNS)
+    .single();
+  if (error || !data) {
+    if (isMissingTable(error)) return { rule: null, issue: "table" };
+    throw new InstagramError("rule_save_failed");
+  }
+  return { rule: toRule(data as RuleRow), issue: null };
+}
+
+export async function updateRule(opts: {
+  accountId: string;
+  ruleId: string;
+  input: IgCommentRuleInput;
+}): Promise<{ rule: IgCommentRule | null; issue: InstagramSetupIssue }> {
+  const { data, error } = await admin()
+    .from("ig_comment_rules")
+    .update(ruleColumns(opts.input))
+    .eq("account_id", opts.accountId)
+    .eq("id", opts.ruleId)
+    .select(RULE_COLUMNS)
+    .maybeSingle();
+  if (error) {
+    if (isMissingTable(error)) return { rule: null, issue: "table" };
+    throw new InstagramError("rule_save_failed");
+  }
+  return { rule: data ? toRule(data as RuleRow) : null, issue: null };
+}
+
+export async function deleteRule(opts: {
+  accountId: string;
+  ruleId: string;
+}): Promise<{ deleted: boolean; issue: InstagramSetupIssue }> {
+  const { data, error } = await admin()
+    .from("ig_comment_rules")
+    .delete()
+    .eq("account_id", opts.accountId)
+    .eq("id", opts.ruleId)
+    .select("id");
+  if (error) {
+    if (isMissingTable(error)) return { deleted: false, issue: "table" };
+    throw new InstagramError("rule_delete_failed");
+  }
+  return { deleted: (data ?? []).length > 0, issue: null };
+}
+
+async function loadActiveRules(accountId: string): Promise<IgCommentRule[]> {
+  const { data, error } = await admin()
+    .from("ig_comment_rules")
+    .select(RULE_COLUMNS)
+    .eq("account_id", accountId)
+    .eq("is_active", true)
+    .order("created_at", { ascending: true });
+  if (error) return [];
+  return ((data ?? []) as RuleRow[]).map(toRule);
+}
+
+// ---------------------------------------------------------------
+// Webhook processing (called after signature verification; the route
+// acks fast and runs this inline best-effort — errors are logged per
+// event and never crash the ack).
+// ---------------------------------------------------------------
+
+async function loadAccountRowByIgUserId(
+  igUserId: string
+): Promise<IgAccountRow | null> {
+  const { data, error } = await admin()
+    .from("ig_accounts")
+    .select(
+      "id, account_id, ig_user_id, username, account_type, profile_picture_url, encrypted_access_token, token_expires_at, last_synced_at, last_error"
+    )
+    .eq("ig_user_id", igUserId)
+    .maybeSingle();
+  if (error) {
+    if (!isMissingTable(error)) {
+      console.error(
+        "[instagram] webhook account lookup failed:",
+        error.code ?? "unknown"
+      );
+    }
+    return null;
+  }
+  return (data as IgAccountRow | null) ?? null;
+}
+
+async function processMessageEvent(
+  event: Extract<IgWebhookEvent, { kind: "message" }>
+): Promise<void> {
+  // Echoes are our own sends reflected back — storing or replying to
+  // them would loop. Same for anything sent by the business itself.
+  if (event.isEcho || event.senderId === event.igUserId) return;
+  const row = await loadAccountRowByIgUserId(event.igUserId);
+  if (!row) {
+    console.error("[instagram] DM for unconnected ig account; ignored");
+    return;
+  }
+  const inboundAt = event.timestamp ? new Date(event.timestamp) : new Date();
+  const contact = await upsertContact(row, event.senderId, { inboundAt });
+  const conversation = await upsertConversation(row, contact.id);
+  const result = await recordMessage({
+    row,
+    conversationId: conversation.id,
+    contactId: contact.id,
+    mid: event.mid,
+    direction: "inbound",
+    senderId: event.senderId,
+    recipientId: event.recipientId,
+    body: event.text,
+    messageType: event.messageType,
+  });
+  if (result === "duplicate") return; // redelivery: no double unread
+  await touchConversation(
+    conversation.id,
+    event.text ?? `[${event.messageType}]`,
+    conversation.unread_count + 1
+  );
+}
+
+/** Meta allows ~750 private replies/hour; stay safely under it. */
+const PRIVATE_REPLY_LIMIT_PER_HOUR = 600;
+
+async function processCommentEvent(
+  event: Extract<IgWebhookEvent, { kind: "comment" }>
+): Promise<void> {
+  const row = await loadAccountRowByIgUserId(event.igUserId);
+  if (!row) {
+    console.error("[instagram] comment for unconnected ig account; ignored");
+    return;
+  }
+
+  // Claim the comment first: comment_id is unique, so exactly one
+  // delivery can ever send the one allowed private reply. A unique
+  // violation means redelivery (or an earlier attempt) — stop here.
+  const { data: claimed, error: claimError } = await admin()
+    .from("ig_comment_events")
+    .insert({
+      account_id: row.account_id,
+      ig_account_id: row.id,
+      comment_id: event.commentId,
+      media_id: event.mediaId,
+      commenter_id: event.commenterId,
+      commenter_username: event.commenterUsername,
+      comment_text: event.text.slice(0, 1000),
+      status: "received",
+    })
+    .select("id")
+    .single();
+  if (claimError || !claimed) {
+    if (!isUniqueViolation(claimError)) {
+      console.error(
+        "[instagram] comment claim failed:",
+        claimError?.code ?? "unknown"
+      );
+    }
+    return;
+  }
+  const eventId = (claimed as { id: string }).id;
+  const finish = async (patch: Record<string, unknown>) => {
+    await admin()
+      .from("ig_comment_events")
+      .update({ ...patch, updated_at: new Date().toISOString() })
+      .eq("id", eventId);
+  };
+
+  // Never DM ourselves for our own comments/replies.
+  if (event.commenterId && event.commenterId === event.igUserId) {
+    await finish({ status: "ignored" });
+    return;
+  }
+
+  const rules = await loadActiveRules(row.account_id);
+  const rule = findMatchingRule(rules, {
+    text: event.text,
+    mediaId: event.mediaId,
+  });
+  if (!rule) {
+    await finish({ status: "no_match" });
+    return;
+  }
+
+  const limit = checkRateLimit(`ig-private-reply:${row.account_id}`, {
+    limit: PRIVATE_REPLY_LIMIT_PER_HOUR,
+    windowMs: 60 * 60 * 1000,
+  });
+  if (!limit.success) {
+    await finish({ status: "rate_limited", rule_id: rule.id });
+    return;
+  }
+
+  const button =
+    rule.buttonTitle && rule.buttonUrl
+      ? { title: rule.buttonTitle, url: rule.buttonUrl }
+      : null;
+  let privateReplyId: string | null;
+  try {
+    privateReplyId = await sendPayload(
+      row,
+      buildPrivateReplyPayload(event.commentId, rule.privateDmText, button)
+    );
+  } catch (err) {
+    await finish({
+      status: "failed",
+      rule_id: rule.id,
+      error: err instanceof InstagramError ? err.code : "send_failed",
+    });
+    return;
+  }
+
+  // Optional public ack under the comment. Best-effort: the DM is
+  // the deliverable, a failed public reply only annotates the log.
+  let publicReplyId: string | null = null;
+  let note: string | null = null;
+  if (rule.publicReplyText) {
+    try {
+      const token = await usableToken(row);
+      const body = await graphPostForm(
+        `${encodeURIComponent(event.commentId)}/replies`,
+        token,
+        { message: rule.publicReplyText }
+      );
+      publicReplyId = typeof body.id === "string" ? body.id : null;
+    } catch (err) {
+      note = `public_reply_failed:${err instanceof InstagramError ? err.code : "unknown"}`;
+    }
+  }
+
+  await finish({
+    status: "sent",
+    rule_id: rule.id,
+    private_reply_id: privateReplyId,
+    public_reply_id: publicReplyId,
+    error: note,
+  });
+
+  // Mirror the DM into the inbox so the thread exists when the
+  // commenter replies. Best-effort; the send already happened.
+  if (event.commenterId) {
+    try {
+      const contact = await upsertContact(row, event.commenterId, {
+        username: event.commenterUsername,
+      });
+      const conversation = await upsertConversation(row, contact.id);
+      await recordMessage({
+        row,
+        conversationId: conversation.id,
+        contactId: contact.id,
+        mid: privateReplyId,
+        direction: "outbound",
+        senderId: row.ig_user_id,
+        recipientId: event.commenterId,
+        body: rule.privateDmText,
+      });
+      await touchConversation(conversation.id, rule.privateDmText);
+    } catch (err) {
+      console.error(
+        "[instagram] private-reply mirror failed:",
+        err instanceof InstagramError ? err.code : "unknown"
+      );
+    }
+  }
+}
+
+export async function processInstagramWebhookEvents(
+  events: readonly IgWebhookEvent[]
+): Promise<void> {
+  for (const event of events) {
+    try {
+      if (event.kind === "message") await processMessageEvent(event);
+      else await processCommentEvent(event);
+    } catch (err) {
+      // One bad event must not lose the rest of the batch.
+      console.error(
+        "[instagram] webhook event failed:",
+        err instanceof InstagramError ? err.code : "unknown"
+      );
+    }
+  }
+}

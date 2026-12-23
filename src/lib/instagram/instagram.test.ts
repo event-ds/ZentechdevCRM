@@ -1,0 +1,285 @@
+import crypto from "node:crypto";
+
+import { describe, expect, it } from "vitest";
+
+import {
+  INSTAGRAM_SCOPES,
+  buildInstagramOAuthUrl,
+  buildPrivateReplyPayload,
+  buildTextMessagePayload,
+  isWindowOpen,
+  statesMatch,
+  windowExpiryFrom,
+} from "./graph";
+import {
+  findMatchingRule,
+  keywordMatches,
+  normalizeCommentText,
+  validateRuleInput,
+} from "./keyword";
+import type { IgCommentRule } from "./types";
+import {
+  dedupeKey,
+  parseInstagramWebhook,
+  verifyInstagramSignature,
+} from "./webhook";
+
+describe("buildInstagramOAuthUrl", () => {
+  it("uses Instagram Login with least-privilege messaging scopes", () => {
+    const url = new URL(
+      buildInstagramOAuthUrl({
+        appId: "123",
+        redirectUri: "https://crm.example.com/api/instagram/callback",
+        state: "abc",
+      })
+    );
+    expect(url.origin + url.pathname).toBe(
+      "https://www.instagram.com/oauth/authorize"
+    );
+    expect(url.searchParams.get("scope")).toBe(INSTAGRAM_SCOPES.join(","));
+    expect(url.searchParams.get("scope")).toContain(
+      "instagram_business_manage_messages"
+    );
+    expect(url.searchParams.get("scope")).not.toContain("publish");
+    expect(url.searchParams.get("state")).toBe("abc");
+  });
+});
+
+describe("statesMatch", () => {
+  it("accepts equal states and rejects mismatches", () => {
+    expect(statesMatch("secret-state", "secret-state")).toBe(true);
+    expect(statesMatch("secret-state", "secret-statf")).toBe(false);
+    expect(statesMatch(undefined, "x")).toBe(false);
+    expect(statesMatch("x", null)).toBe(false);
+  });
+});
+
+describe("keyword matching", () => {
+  it("normalises case, punctuation, emoji and accents", () => {
+    expect(normalizeCommentText("  DÁTE!! 🙏 #date ")).toBe("date date");
+    expect(normalizeCommentText("")).toBe("");
+  });
+
+  it("exact matches the whole comment only", () => {
+    expect(keywordMatches("DATE", "date", "exact")).toBe(true);
+    expect(keywordMatches("date!", "DATE", "exact")).toBe(true);
+    expect(keywordMatches("please send DATE", "date", "exact")).toBe(false);
+  });
+
+  it("contains matches whole words, never substrings", () => {
+    expect(keywordMatches("please send DATE details", "date", "contains")).toBe(
+      true
+    );
+    expect(keywordMatches("update please", "date", "contains")).toBe(false);
+    expect(keywordMatches("book demo now", "book demo", "contains")).toBe(true);
+    expect(keywordMatches("", "date", "contains")).toBe(false);
+    expect(keywordMatches("date", "!!!", "contains")).toBe(false);
+  });
+
+  it("findMatchingRule respects active flag and media scope", () => {
+    const base: IgCommentRule = {
+      id: "r1",
+      name: "DATE",
+      keyword: "DATE",
+      matchType: "exact",
+      mediaId: null,
+      publicReplyText: null,
+      privateDmText: "hi",
+      buttonTitle: null,
+      buttonUrl: null,
+      isActive: true,
+      createdAt: "",
+      updatedAt: "",
+    };
+    const scoped = { ...base, id: "r2", mediaId: "999" };
+    const inactive = { ...base, id: "r3", isActive: false };
+    expect(
+      findMatchingRule([inactive, scoped, base], {
+        text: "date",
+        mediaId: "111",
+      })?.id
+    ).toBe("r1");
+    expect(
+      findMatchingRule([scoped], { text: "date", mediaId: "999" })?.id
+    ).toBe("r2");
+    expect(
+      findMatchingRule([scoped], { text: "date", mediaId: null })
+    ).toBeNull();
+    expect(
+      findMatchingRule([base], { text: "hello", mediaId: null })
+    ).toBeNull();
+  });
+});
+
+describe("validateRuleInput", () => {
+  it("accepts a minimal rule and defaults name/match/active", () => {
+    const result = validateRuleInput({ keyword: "DATE", privateDmText: "Hi!" });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.matchType).toBe("exact");
+      expect(result.value.isActive).toBe(true);
+      expect(result.value.mediaId).toBeNull();
+    }
+  });
+
+  it("rejects missing keyword/DM, bad media id, unpaired or non-https button", () => {
+    expect(validateRuleInput({ privateDmText: "x" }).ok).toBe(false);
+    expect(validateRuleInput({ keyword: "DATE" }).ok).toBe(false);
+    expect(
+      validateRuleInput({ keyword: "DATE", privateDmText: "x", mediaId: "abc" })
+        .ok
+    ).toBe(false);
+    expect(
+      validateRuleInput({
+        keyword: "DATE",
+        privateDmText: "x",
+        buttonTitle: "Open",
+      }).ok
+    ).toBe(false);
+    expect(
+      validateRuleInput({
+        keyword: "DATE",
+        privateDmText: "x",
+        buttonTitle: "Open",
+        buttonUrl: "http://example.com",
+      }).ok
+    ).toBe(false);
+    expect(validateRuleInput(null).ok).toBe(false);
+  });
+});
+
+describe("send payloads", () => {
+  it("private reply is addressed by comment_id", () => {
+    expect(buildPrivateReplyPayload("c_123", "Details bhej diye!")).toEqual({
+      recipient: { comment_id: "c_123" },
+      message: { text: "Details bhej diye!" },
+    });
+  });
+
+  it("button variant uses a web_url button template", () => {
+    const payload = buildPrivateReplyPayload("c_123", "Hi", {
+      title: "WhatsApp",
+      url: "https://example.com/wa",
+    });
+    expect(payload.recipient).toEqual({ comment_id: "c_123" });
+    expect(payload.message).toMatchObject({
+      attachment: {
+        type: "template",
+        payload: {
+          template_type: "button",
+          buttons: [{ type: "web_url", url: "https://example.com/wa" }],
+        },
+      },
+    });
+  });
+
+  it("DM reply is addressed by recipient id", () => {
+    expect(buildTextMessagePayload("igsid_1", "Hello")).toEqual({
+      recipient: { id: "igsid_1" },
+      message: { text: "Hello" },
+    });
+  });
+});
+
+describe("24h window", () => {
+  it("opens for exactly 24 hours from inbound", () => {
+    const at = new Date("2026-12-23T10:00:00Z");
+    const expiry = windowExpiryFrom(at);
+    expect(expiry).toBe("2026-12-24T10:00:00.000Z");
+    expect(isWindowOpen(expiry, new Date("2026-12-24T09:59:00Z"))).toBe(true);
+    expect(isWindowOpen(expiry, new Date("2026-12-24T10:00:01Z"))).toBe(false);
+    expect(isWindowOpen(null)).toBe(false);
+  });
+});
+
+describe("webhook parsing", () => {
+  const payload = {
+    object: "instagram",
+    entry: [
+      {
+        id: "17841400008460056",
+        messaging: [
+          {
+            sender: { id: "igsid_1" },
+            recipient: { id: "17841400008460056" },
+            timestamp: 1766500000000,
+            message: { mid: "mid_1", text: "Hi, date available hai?" },
+          },
+          {
+            sender: { id: "17841400008460056" },
+            recipient: { id: "igsid_1" },
+            timestamp: 1766500001000,
+            message: { mid: "mid_echo", text: "our reply", is_echo: true },
+          },
+        ],
+        changes: [
+          {
+            field: "comments",
+            value: {
+              id: "comment_1",
+              text: "DATE",
+              from: { id: "igsid_2", username: "bride.to.be" },
+              media: { id: "media_9" },
+            },
+          },
+          { field: "mentions", value: { id: "mention_1" } },
+        ],
+      },
+    ],
+  };
+
+  it("parses DMs (flagging echoes) and comments, ignores other fields", () => {
+    const events = parseInstagramWebhook(payload);
+    expect(events).toHaveLength(3);
+    expect(events[0]).toMatchObject({
+      kind: "message",
+      mid: "mid_1",
+      isEcho: false,
+    });
+    expect(events[1]).toMatchObject({ kind: "message", isEcho: true });
+    expect(events[2]).toMatchObject({
+      kind: "comment",
+      commentId: "comment_1",
+      mediaId: "media_9",
+      commenterUsername: "bride.to.be",
+    });
+  });
+
+  it("dedupe keys are stable per message/comment", () => {
+    const events = parseInstagramWebhook(payload);
+    expect(dedupeKey(events[0])).toBe("mid:mid_1");
+    expect(dedupeKey(events[2])).toBe("comment:comment_1");
+    // Redelivery parses to the same key.
+    expect(dedupeKey(parseInstagramWebhook(payload)[0])).toBe("mid:mid_1");
+  });
+
+  it("rejects non-Instagram or malformed payloads without throwing", () => {
+    expect(parseInstagramWebhook(null)).toEqual([]);
+    expect(parseInstagramWebhook({ object: "page", entry: [] })).toEqual([]);
+    expect(parseInstagramWebhook({ object: "instagram" })).toEqual([]);
+  });
+});
+
+describe("signature verification", () => {
+  const secret = "0123456789abcdef0123456789abcdef";
+  const body = JSON.stringify({ object: "instagram", entry: [] });
+  const sign = (s: string) =>
+    "sha256=" + crypto.createHmac("sha256", s).update(body).digest("hex");
+
+  it("accepts a signature from any configured secret (list pattern)", () => {
+    expect(verifyInstagramSignature(body, sign(secret), [secret])).toBe(true);
+    expect(
+      verifyInstagramSignature(body, sign(secret), ["other-secret", secret])
+    ).toBe(true);
+  });
+
+  it("fails closed on wrong secret, tampered body, missing header/secret", () => {
+    expect(verifyInstagramSignature(body, sign("wrong"), [secret])).toBe(false);
+    expect(verifyInstagramSignature(body + " ", sign(secret), [secret])).toBe(
+      false
+    );
+    expect(verifyInstagramSignature(body, null, [secret])).toBe(false);
+    expect(verifyInstagramSignature(body, "sha1=abc", [secret])).toBe(false);
+    expect(verifyInstagramSignature(body, sign(secret), [])).toBe(false);
+  });
+});

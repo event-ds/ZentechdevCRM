@@ -53,14 +53,14 @@ export function MetaAdsControls({
   };
 
   const buttonClass =
-    "rounded-full px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
+    "inline-flex min-h-11 touch-manipulation items-center justify-center rounded-full px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 max-sm:flex-1";
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       {connected && accounts.length > 1 && (
         <select
           aria-label={t("adAccountLabel")}
-          className="rounded-full border bg-white px-3 py-2 text-sm"
+          className="min-h-11 max-w-full touch-manipulation rounded-full border bg-white px-3 py-2 text-base sm:text-sm max-sm:w-full"
           style={{ borderColor: "#D9C7A3" }}
           value={selectedId ?? ""}
           disabled={busy}

@@ -367,7 +367,7 @@ export default function ContactsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 max-sm:space-y-4">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -376,7 +376,7 @@ export default function ContactsPage() {
             {totalCount > 0 ? t('subtitle', { count: totalCount }) : t('subtitleZero')}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1">
           {canEditSettings && (
             <Button
               variant="outline"
@@ -412,7 +412,7 @@ export default function ContactsPage() {
       {/* Search + tag filter */}
       <div className="space-y-2">
         <div className="flex flex-col sm:flex-row gap-2">
-          <div className="relative w-full max-w-sm">
+          <div className="relative w-full sm:max-w-sm">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
               value={search}
@@ -432,7 +432,7 @@ export default function ContactsPage() {
               render={
                 <Button
                   variant="outline"
-                  className="border-border text-muted-foreground hover:bg-muted shrink-0"
+                  className="border-border text-muted-foreground hover:bg-muted shrink-0 max-sm:w-full max-sm:justify-start"
                 />
               }
             >
@@ -494,7 +494,7 @@ export default function ContactsPage() {
               setCountryCode(next);
               setPage(0);
             }}
-            className="shrink-0 hover:bg-muted"
+            className="shrink-0 hover:bg-muted max-sm:w-full"
           />
         </div>
 
@@ -517,7 +517,7 @@ export default function ContactsPage() {
                   <button
                     onClick={() => toggleTagFilter(id)}
                     aria-label={t('removeTagFilter', { name: tag.name })}
-                    className="hover:opacity-70"
+                    className="-m-1 p-1 hover:opacity-70"
                   >
                     <X className="size-3" />
                   </button>
@@ -536,7 +536,7 @@ export default function ContactsPage() {
 
       {/* Bulk action bar */}
       {selected.size > 0 && (
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-muted/40 px-4 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border bg-muted/40 px-4 py-2 max-sm:sticky max-sm:bottom-3 max-sm:z-10 max-sm:bg-card max-sm:shadow-lg">
           <p className="text-sm text-foreground">
             {t('selectedCount', { count: selected.size })}
           </p>
@@ -565,7 +565,7 @@ export default function ContactsPage() {
 
       {/* Table */}
       <div className="rounded-lg border border-border overflow-hidden">
-        <Table>
+        <Table className="min-w-[34rem]">
           <TableHeader>
             <TableRow className="border-border hover:bg-transparent">
               <TableHead className="w-10">
@@ -731,7 +731,7 @@ export default function ContactsPage() {
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
             {t('showingPagination', {
               start: page * PAGE_SIZE + 1,

@@ -143,12 +143,27 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "no-store" }],
       },
       {
-        source: "/:path((?!_next/static|_next/image|api).*)",
+        source: "/:path((?!_next/static|_next/image|api|offline|manifest.webmanifest|sw.js|favicon.ico|brand/).*)",
         headers: [
           {
             key: "Cache-Control",
             value: "private, no-store",
           },
+        ],
+      },
+      {
+        // PWA public assets must be cacheable or the service worker
+        // precache (offline page, icons, manifest) silently stores
+        // nothing. No per-user data lives at these paths.
+        source: "/(offline|manifest.webmanifest|sw.js|favicon.ico)",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+        ],
+      },
+      {
+        source: "/brand/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
         ],
       },
       {
