@@ -1,6 +1,12 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+import {
+  ZENDEV_COOKIE_NAME,
+  isZendevGatedPath,
+  verifyZendevSession,
+} from '@/lib/zendev/gate'
+
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
@@ -72,7 +78,7 @@ export async function middleware(request: NextRequest) {
   // Protected pages - redirect to login if not authenticated
   // Every top-level route under src/app/(dashboard)/ belongs here —
   // middleware.test.ts reads that directory and fails on a missing one.
-  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/flows', '/agents', '/notifications', '/settings']
+  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/flows', '/agents', '/notifications', '/settings', '/ads', '/instagram', '/zendev']
   if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
@@ -85,6 +91,35 @@ export async function middleware(request: NextRequest) {
     return withRefreshedCookies(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     )
+  }
+
+  // ZenDev gate: agency-only pages (Automations / Flows / Agents) and
+  // mutating calls to their APIs need the ZenDev session cookie on top
+  // of the CRM login (see src/lib/zendev/gate.ts for the exact matrix,
+  // incl. the cron/engine exclusions). Pages bounce to the /zendev
+  // unlock screen with a return path; APIs get a JSON 403 the client
+  // can surface. Runs after the login redirect above, so signed-out
+  // visitors still land on /login first.
+  const { pathname, search } = request.nextUrl
+  if (isZendevGatedPath(pathname, request.method)) {
+    const unlocked = await verifyZendevSession(
+      request.cookies.get(ZENDEV_COOKIE_NAME)?.value
+    )
+    if (!unlocked) {
+      if (pathname.startsWith('/api/')) {
+        return withRefreshedCookies(
+          NextResponse.json(
+            { error: 'ZenDev access required' },
+            { status: 403 }
+          )
+        )
+      }
+      const url = request.nextUrl.clone()
+      url.pathname = '/zendev'
+      url.search = ''
+      url.searchParams.set('next', `${pathname}${search}`)
+      return withRefreshedCookies(NextResponse.redirect(url))
+    }
   }
 
   return supabaseResponse

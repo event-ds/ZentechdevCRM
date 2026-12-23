@@ -1,16 +1,14 @@
 import {
   Bell,
-  Bot,
   Camera,
   GitBranch,
   LayoutDashboard,
+  Lock,
   Megaphone,
   MessageSquare,
   Radio,
   Settings,
   Users,
-  Workflow,
-  Zap,
 } from "lucide-react";
 
 /**
@@ -25,12 +23,18 @@ import {
  * Notifications in the bottom bar and puts everything else (Meta Ads
  * first) behind More.
  *
- * Access model: exactly as before this refactor, the sidebar shows
- * every section to every account role (owner / admin / agent /
- * viewer) — there is no role gating on nav visibility; capabilities
- * are enforced inside each page / by RLS. The mobile nav replicates
- * that: no item here is hidden by role. If role-gated nav is ever
- * introduced, gate it here once and both surfaces inherit it.
+ * Access model: the sidebar shows every client section to every
+ * account role (owner / admin / agent / viewer) — there is no role
+ * gating on nav visibility; capabilities are enforced inside each
+ * page / by RLS. The mobile nav replicates that: no item here is
+ * hidden by role.
+ *
+ * Exception — ZenDev: the internal team tools (Automations, Flows,
+ * AI Agents) are NOT client nav items. They live behind the ZenDev
+ * hub (/zendev), which is gated server-side by a team password
+ * (zendev_session cookie; see /api/zendev/*). Clients only ever see
+ * the single locked "ZenDev" row; unlocking reveals the hub links.
+ * Do not re-add /automations, /flows or /agents here.
  */
 export type NavGroup = "main" | "more" | "settings";
 
@@ -88,15 +92,11 @@ export const navItems: NavItem[] = [
   { href: "/contacts", labelKey: "contacts", icon: Users, group: "more" },
   { href: "/pipelines", labelKey: "pipelines", icon: GitBranch, group: "more" },
   { href: "/broadcasts", labelKey: "broadcasts", icon: Radio, group: "more" },
-  { href: "/automations", labelKey: "automations", icon: Zap, group: "more" },
-  {
-    href: "/flows",
-    labelKey: "flows",
-    icon: Workflow,
-    group: "more",
-    beta: true,
-  },
-  { href: "/agents", labelKey: "aiAgents", icon: Bot, group: "more" },
+  // ZenDev hub — password-gated internal tools (Automations / Flows /
+  // AI Agents). Last in "more" so it sits directly above Settings in
+  // both the sidebar and the mobile More sheet (Settings is appended
+  // after the "more" group in both surfaces).
+  { href: "/zendev", labelKey: "zendev", icon: Lock, group: "more" },
 ];
 
 export const bottomNavItems: NavItem[] = [

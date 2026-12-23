@@ -39,6 +39,7 @@ const pageTitles: Record<string, { ns: "Header" | "Sidebar"; key: string }> = {
   "/agents": { ns: "Sidebar", key: "aiAgents" },
   "/ads": { ns: "Sidebar", key: "metaAds" },
   "/instagram": { ns: "Sidebar", key: "instagram" },
+  "/zendev": { ns: "Sidebar", key: "zendev" },
   "/settings": { ns: "Header", key: "settings" },
 };
 
