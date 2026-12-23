@@ -137,7 +137,7 @@ export function AppSplash() {
       {/* Plain <img>: static brand asset, also precached by the SW. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/brand/logo-mark.png"
+        src="/brand/logo-mark-transparent.png?v=3"
         alt=""
         width={112}
         height={112}
