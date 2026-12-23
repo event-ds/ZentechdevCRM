@@ -15,6 +15,7 @@ import {
   findMatchingRule,
   keywordMatches,
   normalizeCommentText,
+  parseKeywords,
   validateRuleInput,
 } from "./keyword";
 import type { IgCommentRule } from "./types";
@@ -76,6 +77,23 @@ describe("keyword matching", () => {
     expect(keywordMatches("date", "!!!", "contains")).toBe(false);
   });
 
+  it("comma-separated keywords: any entry triggers, case-insensitive", () => {
+    const list = "DEMO, price, details";
+    expect(parseKeywords(list)).toEqual(["DEMO", "price", "details"]);
+    expect(parseKeywords("DEMO, demo, , Price ")).toEqual(["DEMO", "Price"]);
+    expect(parseKeywords("")).toEqual([]);
+    // contains: keyword anywhere as a whole word, any casing
+    expect(keywordMatches("demo", list, "contains")).toBe(true);
+    expect(keywordMatches("Price please 🙏", list, "contains")).toBe(true);
+    expect(keywordMatches("DETAILS bhejo", list, "contains")).toBe(true);
+    expect(keywordMatches("demo chahiye", list, "contains")).toBe(true);
+    expect(keywordMatches("nice reel!", list, "contains")).toBe(false);
+    expect(keywordMatches("priceless work", list, "contains")).toBe(false);
+    // exact: whole comment must equal one entry
+    expect(keywordMatches("Price!", list, "exact")).toBe(true);
+    expect(keywordMatches("price please", list, "exact")).toBe(false);
+  });
+
   it("findMatchingRule respects active flag and media scope", () => {
     const base: IgCommentRule = {
       id: "r1",
@@ -119,6 +137,59 @@ describe("validateRuleInput", () => {
       expect(result.value.matchType).toBe("exact");
       expect(result.value.isActive).toBe(true);
       expect(result.value.mediaId).toBeNull();
+    }
+  });
+
+  it("canonicalises a keyword list and accepts an array form", () => {
+    const fromString = validateRuleInput({
+      keyword: "DEMO, price,details, demo",
+      privateDmText: "Hi!",
+    });
+    expect(fromString.ok).toBe(true);
+    if (fromString.ok) {
+      expect(fromString.value.keyword).toBe("DEMO, price, details");
+    }
+    const fromArray = validateRuleInput({
+      keyword: ["DEMO", "price"],
+      privateDmText: "Hi!",
+    });
+    expect(fromArray.ok).toBe(true);
+    if (fromArray.ok) expect(fromArray.value.keyword).toBe("DEMO, price");
+  });
+
+  it("rejects empty/invalid/over-long keyword lists", () => {
+    expect(
+      validateRuleInput({ keyword: " , ,", privateDmText: "x" })
+    ).toEqual({ ok: false, error: "keyword_required" });
+    expect(
+      validateRuleInput({ keyword: "DEMO, !!!", privateDmText: "x" })
+    ).toEqual({ ok: false, error: "keyword_invalid" });
+    expect(
+      validateRuleInput({
+        keyword: Array.from({ length: 11 }, (_, i) => `k${i}`).join(","),
+        privateDmText: "x",
+      })
+    ).toEqual({ ok: false, error: "keyword_too_many" });
+  });
+
+  it("accepts the ZenTechDev @dev.zentech all-posts rule payload", () => {
+    const result = validateRuleInput({
+      name: "DEMO / price / details — all posts (@dev.zentech)",
+      keyword: "DEMO, price, details",
+      matchType: "contains",
+      mediaId: null,
+      publicReplyText: "Sent you a DM! Check your inbox 📩",
+      privateDmText:
+        "Hi! 👋 ZenTechDev ke AI booking system ka demo dekhne ke liye neeche button tap karo — WhatsApp par seedha demo start ho jayega: https://wa.me/917424354909?text=Hi%20ZenTechDev%2C%20mujhe%20AI%20booking%20system%20ka%20DEMO%20chahiye",
+      buttonTitle: "WhatsApp Demo",
+      buttonUrl:
+        "https://wa.me/917424354909?text=Hi%20ZenTechDev%2C%20mujhe%20AI%20booking%20system%20ka%20DEMO%20chahiye",
+      isActive: true,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.mediaId).toBeNull();
+      expect(result.value.keyword).toBe("DEMO, price, details");
     }
   });
 

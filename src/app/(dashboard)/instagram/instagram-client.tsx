@@ -705,7 +705,7 @@ function RulePreview({
   demo?: boolean;
 }) {
   const t = useTranslations('Instagram');
-  const shownKeyword = keyword.trim() || 'KEYWORD';
+  const shownKeyword = keyword.split(',')[0]?.trim() || 'KEYWORD';
   return (
     <div className="mx-auto w-full max-w-[19rem] min-w-0">
       <div className="mb-2 flex items-center justify-center gap-2">
@@ -815,6 +815,10 @@ export function InstagramRules({
     switch (code) {
       case 'keyword_required':
         return t('errorKeywordRequired');
+      case 'keyword_invalid':
+        return t('errorKeywordInvalid');
+      case 'keyword_too_many':
+        return t('errorKeywordTooMany');
       case 'dm_required':
         return t('errorDmRequired');
       case 'button_pair_required':
@@ -1095,7 +1099,7 @@ export function InstagramRules({
                   }
                   className={inputClass}
                   style={{ borderColor: SAND }}
-                  maxLength={64}
+                  maxLength={658}
                   required
                 />,
                 t('keywordHint')

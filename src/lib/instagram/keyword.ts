@@ -15,6 +15,11 @@ import type {
  * matches the keyword as a whole word/phrase anywhere in the comment
  * ("please send DATE details"), never as a substring of another word
  * ("update" must not trigger DATE).
+ *
+ * A rule may carry several keywords as one comma-separated list
+ * ("DEMO, price, details") in the single `keyword` column — any one
+ * of them triggers the rule. Single-keyword rules keep working
+ * unchanged; matching is case-insensitive for every entry.
  */
 
 export function normalizeCommentText(text: string): string {
@@ -32,17 +37,38 @@ export function normalizeCommentText(text: string): string {
   );
 }
 
+/**
+ * Split a stored keyword field into its entries: comma-separated,
+ * trimmed, empties dropped, duplicates removed case-insensitively
+ * (first spelling wins, so "DEMO, demo" -> ["DEMO"]).
+ */
+export function parseKeywords(keyword: string): string[] {
+  const seen = new Set<string>();
+  const entries: string[] = [];
+  for (const part of keyword.split(",")) {
+    const entry = part.trim();
+    const normalised = normalizeCommentText(entry);
+    if (!entry || !normalised || seen.has(normalised)) continue;
+    seen.add(normalised);
+    entries.push(entry);
+  }
+  return entries;
+}
+
 export function keywordMatches(
   commentText: string,
   keyword: string,
   matchType: KeywordMatchType
 ): boolean {
   const comment = normalizeCommentText(commentText);
-  const needle = normalizeCommentText(keyword);
-  if (!comment || !needle) return false;
-  if (matchType === "exact") return comment === needle;
-  // Whole word/phrase containment on the normalised text.
-  return ` ${comment} `.includes(` ${needle} `);
+  if (!comment) return false;
+  // Any keyword in the comma-separated list may trigger the rule.
+  return parseKeywords(keyword).some((entry) => {
+    const needle = normalizeCommentText(entry);
+    if (matchType === "exact") return comment === needle;
+    // Whole word/phrase containment on the normalised text.
+    return ` ${comment} `.includes(` ${needle} `);
+  });
 }
 
 /**
@@ -65,6 +91,7 @@ export function findMatchingRule(
 }
 
 const MAX_KEYWORD_LENGTH = 64;
+const MAX_KEYWORDS = 10;
 const MAX_DM_LENGTH = 1000;
 const MAX_PUBLIC_REPLY_LENGTH = 300;
 const MAX_BUTTON_TITLE_LENGTH = 20;
@@ -98,10 +125,37 @@ export function validateRuleInput(
   if (!raw || typeof raw !== "object") return { ok: false, error: "invalid" };
   const body = raw as Record<string, unknown>;
 
-  const keyword = cleanString(body.keyword, MAX_KEYWORD_LENGTH);
-  if (!keyword || !normalizeCommentText(keyword)) {
+  // Keywords arrive as a comma-separated string ("DEMO, price,
+  // details") or, from API clients, an array of strings. Stored
+  // canonically as one comma-joined field.
+  const rawKeyword = Array.isArray(body.keyword)
+    ? body.keyword
+        .filter((entry): entry is string => typeof entry === "string")
+        .join(",")
+    : body.keyword;
+  if (typeof rawKeyword !== "string" || !rawKeyword.trim()) {
     return { ok: false, error: "keyword_required" };
   }
+  const keywordEntries = rawKeyword
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  if (keywordEntries.length === 0) {
+    return { ok: false, error: "keyword_required" };
+  }
+  if (
+    keywordEntries.some(
+      (entry) =>
+        entry.length > MAX_KEYWORD_LENGTH || !normalizeCommentText(entry)
+    )
+  ) {
+    return { ok: false, error: "keyword_invalid" };
+  }
+  const keywords = parseKeywords(rawKeyword);
+  if (keywords.length > MAX_KEYWORDS) {
+    return { ok: false, error: "keyword_too_many" };
+  }
+  const keyword = keywords.join(", ");
   const privateDmText = cleanString(body.privateDmText, MAX_DM_LENGTH);
   if (!privateDmText) return { ok: false, error: "dm_required" };
 
@@ -111,7 +165,8 @@ export function validateRuleInput(
   }
 
   const name =
-    cleanString(body.name, 80) ?? `Comment "${keyword.toUpperCase()}"`;
+    cleanString(body.name, 80) ??
+    `Comment "${keyword.toUpperCase()}"`.slice(0, 80);
   const mediaId = optionalString(body.mediaId, 64);
   const publicReplyText = optionalString(
     body.publicReplyText,

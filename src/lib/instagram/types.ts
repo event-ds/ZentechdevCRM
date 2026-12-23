@@ -45,6 +45,8 @@ export type KeywordMatchType = 'exact' | 'contains';
 export interface IgCommentRule {
   id: string;
   name: string;
+  /** One keyword, or several comma-separated ("DEMO, price, details");
+   * any entry triggers. Matching is case-insensitive. */
   keyword: string;
   matchType: KeywordMatchType;
   /** null = all posts/reels. */
@@ -76,6 +78,7 @@ export interface IgCommentEvent {
 /** Validated rule input from the rules API / UI form. */
 export interface IgCommentRuleInput {
   name: string;
+  /** Canonical comma-joined keyword list (see IgCommentRule.keyword). */
   keyword: string;
   matchType: KeywordMatchType;
   mediaId: string | null;
