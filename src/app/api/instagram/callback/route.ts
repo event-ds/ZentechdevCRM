@@ -83,7 +83,7 @@ export async function GET(request: NextRequest) {
     return back(
       codeName === "ig_already_connected"
         ? "error-already-connected"
-        : "error-connect"
+        : `error-connect-${codeName.replace(/[^a-z0-9_-]/gi, "")}`
     );
   }
 }

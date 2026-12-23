@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createHmac } from "node:crypto";
 
 import { checkRateLimit } from "@/lib/rate-limit";
 import { decrypt, encrypt } from "@/lib/whatsapp/encryption";
@@ -435,6 +436,12 @@ function graphErrorCode(status: number, body: GraphErrorBody | null): string {
   return `graph_${code ?? status}`;
 }
 
+function appSecretProof(token: string): string | null {
+  const creds = instagramCredentials();
+  if (!creds) return null;
+  return createHmac("sha256", creds.appSecret).update(token).digest("hex");
+}
+
 async function graphGet(
   path: string,
   params: Record<string, string>,
@@ -443,6 +450,10 @@ async function graphGet(
   const url = new URL(`${IG_GRAPH_BASE}/${path}`);
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
+  }
+  if (token) {
+    const proof = appSecretProof(token);
+    if (proof) url.searchParams.set("appsecret_proof", proof);
   }
   const res = await fetch(url, {
     cache: "no-store",
@@ -462,6 +473,8 @@ async function graphPostJson(
   payload: IgSendPayload
 ): Promise<Record<string, unknown>> {
   const url = new URL(`${IG_GRAPH_BASE}/${path}`);
+  const proof = appSecretProof(token);
+  if (proof) url.searchParams.set("appsecret_proof", proof);
   const res = await fetch(url, {
     method: "POST",
     headers: {
@@ -485,6 +498,8 @@ async function graphPostForm(
   fields: Record<string, string>
 ): Promise<Record<string, unknown>> {
   const url = new URL(`${IG_GRAPH_BASE}/${path}`);
+  const proof = appSecretProof(token);
+  if (proof) url.searchParams.set("appsecret_proof", proof);
   const res = await fetch(url, {
     method: "POST",
     headers: {
@@ -586,6 +601,33 @@ export async function fetchInstagramProfile(
     after = next;
   }
 
+  if (accounts.length === 0) {
+    // Known Unified Login issue: assigned_instagram_accounts can
+    // return [] despite consent. Fall back to business + Page edges.
+    try {
+      const me = await graphGet("me", { fields: "client_business_id" }, token);
+      const biz = me.client_business_id;
+      if (biz != null) {
+        const body = await graphGet(
+          `${encodeURIComponent(String(biz))}/instagram_accounts`,
+          { fields: "id,username" },
+          token
+        );
+        for (const e of (Array.isArray(body.data) ? body.data : []) as Record<string, unknown>[]) {
+          if (e.id != null) accounts.push({ id: String(e.id), username: typeof e.username === "string" ? e.username : null });
+        }
+      }
+    } catch { /* fall through */ }
+  }
+  if (accounts.length === 0) {
+    try {
+      const body = await graphGet("me/accounts", { fields: "instagram_business_account{id,username}" }, token);
+      for (const e of (Array.isArray(body.data) ? body.data : []) as Record<string, unknown>[]) {
+        const ig = e.instagram_business_account as Record<string, unknown> | undefined;
+        if (ig?.id != null) accounts.push({ id: String(ig.id), username: typeof ig.username === "string" ? ig.username : null });
+      }
+    } catch { /* fall through */ }
+  }
   if (accounts.length === 0) throw new InstagramError("no_ig_account_shared");
   const selected = selectAssignedInstagramAccount(
     accounts,
@@ -593,11 +635,12 @@ export async function fetchInstagramProfile(
   );
   if (!selected) throw new InstagramError("multiple_ig_accounts");
 
+  // Profile enrichment is optional; assigned edge already gave id+username.
   const profile = await graphGet(
     encodeURIComponent(selected.id),
-    { fields: "id,username,name,profile_picture_url" },
+    { fields: "id,username,profile_picture_url" },
     token
-  );
+  ).catch(() => ({}) as Record<string, unknown>);
   return {
     igUserId: selected.id,
     username:
