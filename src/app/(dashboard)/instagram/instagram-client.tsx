@@ -391,10 +391,10 @@ export function InstagramInbox({
   }
 
   return (
-    <div className="grid gap-4 max-md:gap-0 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+    <div className="grid gap-4 max-md:gap-0 lg:h-[calc(100dvh-15rem)] lg:min-h-[24rem] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section
         aria-label={t('conversationsTitle')}
-        className={`overflow-hidden rounded-2xl border bg-white max-md:rounded-none max-md:border-0 ${explicitSelection ? 'max-md:hidden' : ''}`}
+        className={`overflow-hidden rounded-2xl border bg-white max-md:overflow-visible max-md:rounded-none lg:min-h-0 lg:overflow-y-auto max-md:border-0 ${explicitSelection ? 'max-md:hidden' : ''}`}
         style={{ borderColor: SAND }}
       >
         <div className="flex items-center gap-2 px-4 py-3 max-md:hidden">
@@ -505,7 +505,7 @@ export function InstagramInbox({
       </section>
 
       <section
-        className={`flex min-h-[20rem] flex-col rounded-2xl border bg-white max-md:min-h-0 max-md:rounded-none max-md:border-0 ${explicitSelection ? 'max-md:animate-in max-md:fade-in max-md:slide-in-from-right-4 max-md:h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] max-md:duration-200' : 'max-md:hidden'}`}
+        className={`flex min-h-[20rem] flex-col rounded-2xl border bg-white max-md:min-h-0 max-md:rounded-none max-md:border-0 ${explicitSelection ? 'max-md:animate-in max-md:fade-in max-md:slide-in-from-right-4 max-md:h-[calc(100dvh-7rem-env(safe-area-inset-bottom)-max(0px,env(safe-area-inset-top)-0.75rem))] max-md:duration-200' : 'max-md:hidden'}`}
         style={{ borderColor: SAND }}
       >
         {!selected ? (

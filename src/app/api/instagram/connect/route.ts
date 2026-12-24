@@ -9,6 +9,7 @@ import {
 } from "@/lib/instagram/server";
 
 export const STATE_COOKIE = "instagram_oauth_state";
+export const STATE_COOKIE_PATH = "/api/instagram";
 
 // GET /api/instagram/connect — start Unified Login (Facebook Login
 // for Business; permissions/assets come from the config_id).
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
     httpOnly: true,
     sameSite: "lax",
     secure: origin.startsWith("https://"),
-    path: "/api/instagram",
+    path: STATE_COOKIE_PATH,
     maxAge: 600,
   });
   return response;

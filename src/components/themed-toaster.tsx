@@ -39,6 +39,7 @@ export function ThemedToaster() {
     <Toaster
       theme={isClient ? mode : DEFAULT_MODE}
       position="top-right"
+      offset={{ top: "calc(env(safe-area-inset-top) + 4.25rem)", right: "1rem" }}
       toastOptions={{
         style: {
           background: "var(--popover)",

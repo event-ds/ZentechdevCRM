@@ -504,7 +504,7 @@ export default function PipelinesPage() {
         disabled={!selectedPipelineId || stages.length === 0}
         onClick={() => handleAddDeal()}
         aria-label={t("addDeal")}
-        className="fixed right-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 size-14 rounded-full bg-primary p-0 text-primary-foreground shadow-lg shadow-black/25 transition-transform hover:bg-primary/90 active:scale-95 md:hidden"
+        className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 size-14 rounded-full bg-primary p-0 text-primary-foreground shadow-lg shadow-black/25 transition-transform hover:bg-primary/90 active:scale-95 md:hidden"
       >
         <Plus className="h-6 w-6" />
       </GatedButton>

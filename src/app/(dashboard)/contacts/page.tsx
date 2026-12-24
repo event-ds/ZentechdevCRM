@@ -536,7 +536,7 @@ export default function ContactsPage() {
 
       {/* Bulk action bar */}
       {selected.size > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border bg-muted/40 px-4 py-2 max-md:sticky max-md:bottom-24 max-sm:bottom-24 max-sm:z-10 max-sm:bg-card max-sm:shadow-lg">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border bg-muted/40 px-4 py-2 max-md:sticky max-md:bottom-4 max-md:z-20 max-md:bg-card max-md:shadow-lg">
           <p className="text-sm text-foreground">
             {t('selectedCount', { count: selected.size })}
           </p>
@@ -1010,7 +1010,7 @@ export default function ContactsPage() {
         gateReason={tGate('reasons.addOrImportContacts')}
         onClick={openAddForm}
         aria-label={t('addContactBtn')}
-        className="fixed right-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 size-14 rounded-full bg-primary p-0 text-primary-foreground shadow-lg shadow-black/25 transition-transform hover:bg-primary/90 active:scale-95 md:hidden"
+        className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 size-14 rounded-full bg-primary p-0 text-primary-foreground shadow-lg shadow-black/25 transition-transform hover:bg-primary/90 active:scale-95 md:hidden"
       >
         <Plus className="size-6" />
       </GatedButton>

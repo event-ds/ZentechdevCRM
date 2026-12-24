@@ -137,6 +137,25 @@ export function statesMatch(
   return diff === 0;
 }
 
+/** Meta error 100 / subcode 36009: the single-use OAuth code was
+ * already exchanged — the signature of a duplicate callback
+ * invocation racing the one that connected the account. */
+export function isAuthorizationCodeUsedError(code: string): boolean {
+  return /36009|authorization_code_has_been_used|code_used/.test(code);
+}
+
+/** A connection saved moments ago means a duplicate callback is
+ * looking at the winner's result, not a real failure. */
+export function isRecentlySynced(
+  lastSyncedAt: string | null,
+  nowMs: number,
+  windowMs = 15 * 60 * 1000
+): boolean {
+  if (!lastSyncedAt) return false;
+  const t = Date.parse(lastSyncedAt);
+  return Number.isFinite(t) && nowMs - t >= 0 && nowMs - t <= windowMs;
+}
+
 export interface IgSendPayload {
   recipient: { id: string } | { comment_id: string };
   message:

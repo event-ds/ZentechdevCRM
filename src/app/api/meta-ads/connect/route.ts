@@ -6,6 +6,7 @@ import { buildOAuthUrl } from "@/lib/meta-ads/graph";
 import { metaAppCredentials, metaRedirectUri } from "@/lib/meta-ads/server";
 
 export const STATE_COOKIE = "meta_ads_oauth_state";
+export const STATE_COOKIE_PATH = "/api/meta-ads";
 
 // GET /api/meta-ads/connect — start Facebook Login (ads_read only).
 export async function GET(request: NextRequest) {
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
     httpOnly: true,
     sameSite: "lax",
     secure: origin.startsWith("https://"),
-    path: "/api/meta-ads",
+    path: STATE_COOKIE_PATH,
     maxAge: 600,
   });
   return response;

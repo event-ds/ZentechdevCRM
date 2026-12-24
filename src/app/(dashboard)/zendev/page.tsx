@@ -52,7 +52,7 @@ type GateStatus = 'checking' | 'locked' | 'unlocked';
 /** Only same-app paths may be honoured as a post-unlock destination. */
 function safeNext(raw: string | null): string | null {
   if (!raw) return null;
-  if (!raw.startsWith('/') || raw.startsWith('//')) return null;
+  if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\') || /[\u0000-\u001f\u007f]/.test(raw)) return null;
   // Never bounce back onto the hub itself (redirect loop).
   if (
     raw === '/zendev' ||

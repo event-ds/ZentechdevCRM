@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 
+import { parseAppSecretCandidates } from "./graph";
+
 /**
  * Instagram webhook parsing + signature verification. Pure except for
  * the env-reading secret list — unit-tested in instagram.test.ts.
@@ -147,13 +149,19 @@ export function instagramWebhookSecrets(): string[] {
     process.env.INSTAGRAM_APP_SECRET ?? "",
     process.env.META_APP_SECRET ?? "",
   ].join(",");
+  // Same tolerant parsing as token exchange (quotes/semicolons/
+  // whitespace), plus raw entries as fallback.
   return [
-    ...new Set(
-      raw
-        .split(",")
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0)
-    ),
+    ...new Set([
+      ...parseAppSecretCandidates(
+        process.env.INSTAGRAM_APP_SECRET,
+        process.env.META_APP_SECRET
+      ),
+      ...raw
+        .split(/[,;\s]+/)
+        .map((s) => s.trim().replace(/^["']|["']$/g, ""))
+        .filter((s) => s.length > 0),
+    ]),
   ];
 }
 

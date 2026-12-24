@@ -8,7 +8,7 @@ import {
   metaRedirectUri,
   saveConnection,
 } from "@/lib/meta-ads/server";
-import { STATE_COOKIE } from "../connect/route";
+import { STATE_COOKIE, STATE_COOKIE_PATH } from "../connect/route";
 
 // GET /api/meta-ads/callback — Facebook Login returns here with
 // ?code&state. Exchanges the code server-side, stores the token
@@ -17,7 +17,14 @@ export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
   const back = (status: string) => {
     const response = NextResponse.redirect(new URL(`/ads?meta=${status}`, origin));
-    response.cookies.delete(STATE_COOKIE);
+    response.cookies.set(STATE_COOKIE, "", {
+      path: STATE_COOKIE_PATH,
+      maxAge: 0,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: origin.startsWith("https://"),
+    });
+    response.headers.set("Cache-Control", "no-store");
     return response;
   };
 

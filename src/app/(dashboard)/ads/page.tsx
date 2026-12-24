@@ -100,8 +100,8 @@ export default async function AdsPage({
           : null;
 
   return (
-    <main
-      className="mx-auto min-w-0 max-w-6xl p-6 max-sm:p-0"
+    <div
+      className="mx-auto min-w-0 max-w-6xl max-md:-mx-4 max-md:-mt-4 max-md:-mb-6 max-md:px-4 max-md:pt-4 max-md:pb-6 sm:max-md:-mx-6 sm:max-md:-mt-6 sm:max-md:px-6"
       style={{ background: "#FFFAF0", color: "#0B0F0D" }}
     >
       <div className="flex flex-wrap items-center gap-3">
@@ -297,6 +297,6 @@ export default async function AdsPage({
         {t("crmCounts", { contacts: crmContacts, won: crmWon })}
       </p>
       <p className="mt-1 text-xs opacity-60">{t("footnote")}</p>
-    </main>
+    </div>
   );
 }

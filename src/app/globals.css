@@ -409,14 +409,10 @@ summary:focus-visible {
  * + fade, 200ms. No fill-forwards, so no transform lingers to trap
  * fixed/sticky descendants after the animation ends. */
 @keyframes page-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(12px, 0, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+  /* Opacity only: a transform would make this the containing block
+   * for position:fixed descendants (FABs) during the animation. */
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @media (max-width: 1023.98px) {
   .page-transition {

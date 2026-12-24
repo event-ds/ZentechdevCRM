@@ -623,7 +623,7 @@ function InboxPageInner() {
   // (3.5rem) and the bottom nav (3.5rem + safe-area) so list/thread
   // read as a full-screen native chat app with no gaps; lg: header only.
   return (
-    <div className="-m-4 flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col overflow-hidden sm:-m-6 lg:h-[calc(100dvh-4rem)]">
+    <div className="-m-4 max-sm:-mb-6 flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom)-max(0px,env(safe-area-inset-top)-0.75rem))] flex-col overflow-hidden sm:-m-6 lg:-mb-8 lg:h-[calc(100dvh-4rem-max(0px,env(safe-area-inset-top)-1.25rem))]">
       {/* WhatsApp connection banner — in the flex column, not absolute,
           so it pushes the panels down instead of overlapping them. */}
       {whatsappConnected === false && (

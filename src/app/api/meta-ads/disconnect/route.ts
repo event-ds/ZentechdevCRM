@@ -12,6 +12,9 @@ export async function POST() {
   } catch (err) {
     return toErrorResponse(err);
   }
-  await deleteConnection(ctx.accountId);
+  const ok = await deleteConnection(ctx.accountId);
+  if (!ok) {
+    return NextResponse.json({ error: "Disconnect failed" }, { status: 502 });
+  }
   return NextResponse.json({ ok: true });
 }

@@ -14,6 +14,8 @@ import {
   selectAssignedInstagramAccount,
   buildPrivateReplyPayload,
   buildTextMessagePayload,
+  isAuthorizationCodeUsedError,
+  isRecentlySynced,
   isWindowOpen,
   statesMatch,
   windowExpiryFrom,
@@ -401,6 +403,20 @@ describe("env parsing + diagnostics", () => {
     expect(parseAppSecretCandidates(`${a}, ${b}`)).toEqual([a,b]);
     expect(parseAppSecretCandidates(`EAA${"x".repeat(80)}`)).toEqual([]);
     expect(parseAppSecretCandidates(`\n${a}\n`)).toEqual([a]);
+  });
+  it("duplicate callback: code-used detection + recent sync window", () => {
+    expect(isAuthorizationCodeUsedError("token_code_used")).toBe(true);
+    expect(
+      isAuthorizationCodeUsedError(
+        "token_graph_100_36009_this_authorization_code_has_been_used"
+      )
+    ).toBe(true);
+    expect(isAuthorizationCodeUsedError("token_graph_1")).toBe(false);
+    const now = Date.parse("2026-12-24T02:15:30Z");
+    expect(isRecentlySynced("2026-12-24T02:15:27Z", now)).toBe(true);
+    expect(isRecentlySynced("2026-12-24T01:00:00Z", now)).toBe(false);
+    expect(isRecentlySynced(null, now)).toBe(false);
+    expect(isRecentlySynced("not-a-date", now)).toBe(false);
   });
   it("sanitizeGraphMessage keeps words, drops tokens/digits", () => {
     expect(sanitizeGraphMessage("Error validating client secret.")).toBe("error_validating_client_secret");

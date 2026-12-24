@@ -193,8 +193,8 @@ export default async function InstagramPage({
   ];
 
   return (
-    <main
-      className="mx-auto max-w-6xl min-w-0 p-6 max-md:mx-[-1rem] max-md:-mt-4 max-md:-mb-6 max-md:max-w-none max-md:p-0 sm:max-md:mx-[-1.5rem] sm:max-md:-mt-6"
+    <div
+      className="mx-auto max-w-6xl min-w-0 max-md:mx-[-1rem] max-md:-mt-4 max-md:-mb-6 max-md:max-w-none max-md:p-0 sm:max-md:mx-[-1.5rem] sm:max-md:-mt-6"
       style={{ background: "#FFFAF0", color: "#0B0F0D" }}
     >
       <div
@@ -462,6 +462,6 @@ export default async function InstagramPage({
         )}
         {tab === "log" && <InstagramLog events={events} />}
       </div>
-    </main>
+    </div>
   );
 }

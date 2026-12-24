@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { usePathname } from 'next/navigation';
 import { Download, Share, SquarePlus, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -71,6 +72,7 @@ type PromptKind = 'native' | 'ios' | null;
 
 export function InstallPrompt() {
   const t = useTranslations('Pwa');
+  const pathname = usePathname();
   const [kind, setKind] = useState<PromptKind>(null);
   const deferredPrompt = useRef<BeforeInstallPromptEvent | null>(null);
 
@@ -120,14 +122,14 @@ export function InstallPrompt() {
     if (outcome === 'dismissed') snooze();
   }, []);
 
-  if (!kind) return null;
+  // Never cover the chat composer on inbox / Instagram.
+  if (!kind || pathname === '/inbox' || pathname === '/instagram') return null;
 
   return (
     <div
       role="dialog"
       aria-label={t('installTitle')}
-      className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 sm:inset-x-auto sm:right-4 lg:bottom-4 sm:w-96"
-      style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+      className="fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-40 sm:left-auto sm:w-96 lg:bottom-4"
     >
       <div className="border-border bg-card text-card-foreground relative rounded-2xl border p-4 shadow-xl">
         <button

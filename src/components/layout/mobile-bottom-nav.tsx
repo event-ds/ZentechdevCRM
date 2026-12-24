@@ -128,7 +128,7 @@ export function MobileBottomNav({
                       </span>
                     )}
                   </span>
-                  <span className="max-w-full truncate">
+                  <span className="max-w-full truncate max-[380px]:text-[10px]">
                     {t((item.mobileLabelKey ?? item.labelKey) as never)}
                   </span>
                   <span

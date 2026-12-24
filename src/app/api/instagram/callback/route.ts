@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/account";
-import { statesMatch } from "@/lib/instagram/graph";
+import {
+  isAuthorizationCodeUsedError,
+  isRecentlySynced,
+  statesMatch,
+} from "@/lib/instagram/graph";
 import {
   InstagramError,
   exchangeCodeForLongLivedToken,
@@ -11,7 +15,7 @@ import {
   saveConnection,
   subscribeInstagramAccount,
 } from "@/lib/instagram/server";
-import { STATE_COOKIE } from "../connect/route";
+import { STATE_COOKIE, STATE_COOKIE_PATH } from "../connect/route";
 
 // GET /api/instagram/callback — Unified Login returns here with
 // ?code&state. Exchanges the code server-side for a system-user
@@ -24,7 +28,17 @@ export async function GET(request: NextRequest) {
     const response = NextResponse.redirect(
       new URL(`/instagram?ig=${status}`, origin)
     );
-    response.cookies.delete(STATE_COOKIE);
+    // Delete with the SAME path connect set it with — a Path=/
+    // delete does not clear a /api/instagram cookie, leaving OAuth
+    // state replayable for its full TTL (double-callback bug).
+    response.cookies.set(STATE_COOKIE, "", {
+      path: STATE_COOKIE_PATH,
+      maxAge: 0,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: origin.startsWith("https://"),
+    });
+    response.headers.set("Cache-Control", "no-store");
     return response;
   };
 
@@ -35,12 +49,36 @@ export async function GET(request: NextRequest) {
     return back("error-auth");
   }
 
+  // Duplicate callback invocations (browser retry / double submit)
+  // race the winner: the loser sees a consumed state cookie or a
+  // code-used token error even though the account just connected.
+  // Resolve those to the freshly saved connection, waiting briefly
+  // for the winner's save to land.
+  const duplicateConnected = async (): Promise<NextResponse | null> => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        const { connection } = await loadInstagramPageData(ctx.accountId);
+        if (connection && isRecentlySynced(connection.lastSyncedAt, Date.now())) {
+          return back(
+            connection.lastError ? "connected-subscribe-failed" : "connected"
+          );
+        }
+      } catch {
+        return null;
+      }
+      if (attempt < 3) await new Promise((r) => setTimeout(r, 700));
+    }
+    return null;
+  };
+
   const params = request.nextUrl.searchParams;
-  if (params.get("error")) return back("cancelled");
+  if (params.get("error")) {
+    return (await duplicateConnected()) ?? back("cancelled");
+  }
   const code = params.get("code");
   const expectedState = request.cookies.get(STATE_COOKIE)?.value;
   if (!code || !statesMatch(expectedState, params.get("state"))) {
-    return back("error-state");
+    return (await duplicateConnected()) ?? back("error-state");
   }
 
   try {
@@ -79,6 +117,10 @@ export async function GET(request: NextRequest) {
     return back(subscribeError ? "connected-subscribe-failed" : "connected");
   } catch (err) {
     const codeName = err instanceof InstagramError ? err.code : "unknown";
+    if (isAuthorizationCodeUsedError(codeName)) {
+      const duplicate = await duplicateConnected();
+      if (duplicate) return duplicate;
+    }
     console.error("[instagram] callback failed:", codeName);
     return back(
       codeName === "ig_already_connected"

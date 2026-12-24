@@ -397,7 +397,9 @@ export async function loadMessages(
     )
     .eq("account_id", accountId)
     .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: true })
+    // Newest 200, reversed below — ascending+limit would freeze
+    // long threads at their first 200 messages forever.
+    .order("created_at", { ascending: false })
     .limit(200);
   if (error) {
     if (!isMissingTable(error)) {
@@ -426,7 +428,7 @@ export async function loadMessages(
     body: m.body,
     messageType: m.message_type,
     createdAt: m.created_at,
-  }));
+  })).reverse();
 }
 
 // ---------------------------------------------------------------
@@ -625,6 +627,12 @@ export async function exchangeCodeForLongLivedToken(
     }
   }
   console.error("[instagram] token exchange attempts failed:", errors.join(" | "));
+  // A code-used error anywhere means a duplicate callback already
+  // exchanged this code; surface it specifically so the callback can
+  // resolve to the just-saved connection instead of a failure banner.
+  if (errors.some((e) => /36009|authorization_code_has_been_used/.test(e))) {
+    throw new InstagramError("token_code_used");
+  }
   const first = errors[0]?.split(":").slice(1).join(":") ?? "unknown";
   throw new InstagramError(`token_${first}`.slice(0, 120));
 }
@@ -885,8 +893,20 @@ async function upsertContact(
   };
   if (opts.username) patch.username = opts.username;
   if (opts.inboundAt) {
-    patch.last_inbound_at = opts.inboundAt.toISOString();
-    patch.window_expires_at = windowExpiryFrom(opts.inboundAt);
+    // Only ever extend the 24h window: a redelivered/out-of-order
+    // old DM must not rewind a currently-open window.
+    const { data: existing } = await admin()
+      .from("ig_contacts")
+      .select("window_expires_at")
+      .eq("ig_account_id", row.id)
+      .eq("igsid", igsid)
+      .maybeSingle();
+    const newExpiry = windowExpiryFrom(opts.inboundAt);
+    const oldExpiry = existing?.window_expires_at as string | undefined;
+    if (!oldExpiry || Date.parse(newExpiry) > Date.parse(oldExpiry)) {
+      patch.last_inbound_at = opts.inboundAt.toISOString();
+      patch.window_expires_at = newExpiry;
+    }
   }
   const { data, error } = await admin()
     .from("ig_contacts")
@@ -1146,7 +1166,11 @@ async function processMessageEvent(
     console.error("[instagram] DM for unconnected ig account; ignored");
     return;
   }
-  const inboundAt = event.timestamp ? new Date(event.timestamp) : new Date();
+  const rawInbound = event.timestamp ? new Date(event.timestamp) : new Date();
+  // Clamp clock-skewed future timestamps so the window can't extend
+  // beyond 24h from receipt.
+  const inboundAt =
+    rawInbound.getTime() > Date.now() ? new Date() : rawInbound;
   const contact = await upsertContact(row, event.senderId, { inboundAt });
   const conversation = await upsertConversation(row, contact.id);
   const result = await recordMessage({

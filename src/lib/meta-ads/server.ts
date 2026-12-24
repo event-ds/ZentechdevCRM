@@ -182,7 +182,8 @@ export async function saveConnection(opts: {
     existing && opts.accounts.some((a) => a.id === existing.ad_account_id)
       ? opts.accounts.find((a) => a.id === existing.ad_account_id)
       : undefined;
-  const selected = keep ?? opts.accounts[0];
+  const selected =
+    keep ?? opts.accounts.find((a) => a.accountStatus === 1) ?? opts.accounts[0];
   const { error } = await admin()
     .from("meta_ads_connections")
     .upsert(
@@ -228,8 +229,13 @@ export async function selectAdAccount(
   return !error;
 }
 
-export async function deleteConnection(accountId: string): Promise<void> {
-  await admin().from("meta_ads_connections").delete().eq("account_id", accountId);
+export async function deleteConnection(accountId: string): Promise<boolean> {
+  const { error } = await admin()
+    .from("meta_ads_connections")
+    .delete()
+    .eq("account_id", accountId);
+  if (error) console.error("[meta-ads] disconnect failed:", error.code ?? "unknown");
+  return !error;
 }
 
 /** Live campaign rows for the selected ad account, last 30 days.
