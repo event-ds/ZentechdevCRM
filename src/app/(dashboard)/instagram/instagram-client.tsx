@@ -394,7 +394,7 @@ export function InstagramInbox({
     <div className="grid gap-4 max-md:gap-0 lg:h-[calc(100dvh-15rem)] lg:min-h-[24rem] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section
         aria-label={t('conversationsTitle')}
-        className={`overflow-hidden rounded-2xl border bg-white max-md:overflow-visible max-md:rounded-none lg:min-h-0 lg:overflow-y-auto max-md:border-0 ${explicitSelection ? 'max-md:hidden' : ''}`}
+        className={`overflow-hidden rounded-2xl border bg-white max-md:overflow-visible max-md:rounded-none max-md:border-0 lg:min-h-0 lg:overflow-y-auto ${explicitSelection ? 'max-md:hidden' : ''}`}
         style={{ borderColor: SAND }}
       >
         <div className="flex items-center gap-2 px-4 py-3 max-md:hidden">
@@ -646,7 +646,7 @@ interface RuleFormState {
   id: string | null;
   name: string;
   keyword: string;
-  matchType: 'exact' | 'contains';
+  matchType: 'exact' | 'contains' | 'any';
   scope: 'all' | 'media';
   mediaId: string;
   publicReplyText: string;
@@ -691,6 +691,7 @@ function formFromRule(rule: IgCommentRule): RuleFormState {
  * Purely presentational — live-updates from form state. */
 function RulePreview({
   keyword,
+  anyComment = false,
   publicReplyText,
   privateDmText,
   buttonTitle,
@@ -698,6 +699,7 @@ function RulePreview({
   demo = false,
 }: {
   keyword: string;
+  anyComment?: boolean;
   publicReplyText: string;
   privateDmText: string;
   buttonTitle: string;
@@ -705,7 +707,9 @@ function RulePreview({
   demo?: boolean;
 }) {
   const t = useTranslations('Instagram');
-  const shownKeyword = keyword.split(',')[0]?.trim() || 'KEYWORD';
+  const shownKeyword = anyComment
+    ? 'Nice reel! 🔥'
+    : keyword.split(',')[0]?.trim() || 'KEYWORD';
   return (
     <div className="mx-auto w-full max-w-[19rem] min-w-0">
       <div className="mb-2 flex items-center justify-center gap-2">
@@ -841,7 +845,7 @@ export function InstagramRules({
     const payload = {
       id: form.id ?? undefined,
       name: form.name.trim() || undefined,
-      keyword: form.keyword.trim(),
+      keyword: form.matchType === 'any' ? '' : form.keyword.trim(),
       matchType: form.matchType,
       mediaId: form.scope === 'media' ? form.mediaId.trim() : null,
       publicReplyText: form.publicReplyText.trim() || null,
@@ -979,7 +983,7 @@ export function InstagramRules({
                       background: rule.isActive ? IG_GRADIENT : '#8CA98C',
                     }}
                   >
-                    {rule.keyword}
+                    {rule.matchType === 'any' ? t('matchAny') : rule.keyword}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#0B0F0D]">
                     {rule.name}
@@ -1000,9 +1004,11 @@ export function InstagramRules({
                     {rule.isActive ? t('active') : t('inactive')}
                   </span>
                   <span className="text-xs opacity-70">
-                    {rule.matchType === 'exact'
-                      ? t('matchExact')
-                      : t('matchContains')}{' '}
+                    {rule.matchType === 'any'
+                      ? t('matchAny')
+                      : rule.matchType === 'exact'
+                        ? t('matchExact')
+                        : t('matchContains')}{' '}
                     ·{' '}
                     {rule.mediaId
                       ? `${t('mediaId')} ${rule.mediaId}`
@@ -1065,6 +1071,7 @@ export function InstagramRules({
                   <div className="mt-4">
                     <RulePreview
                       keyword={rule.keyword}
+                      anyComment={rule.matchType === 'any'}
                       publicReplyText={rule.publicReplyText ?? ''}
                       privateDmText={rule.privateDmText}
                       buttonTitle={rule.buttonTitle ?? ''}
@@ -1090,20 +1097,95 @@ export function InstagramRules({
         >
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
             <div className="grid min-w-0 content-start gap-4 sm:grid-cols-2">
-              {field(
-                t('keyword'),
-                <input
-                  value={form.keyword}
-                  onChange={(e) =>
-                    setForm({ ...form, keyword: e.target.value })
-                  }
-                  className={inputClass}
-                  style={{ borderColor: SAND }}
-                  maxLength={658}
-                  required
-                />,
-                t('keywordHint')
-              )}
+              <fieldset className="sm:col-span-2">
+                <legend className={labelClass}>{t('trigger')}</legend>
+                <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      {
+                        value: 'any',
+                        title: t('triggerAny'),
+                        hint: t('triggerAnyHint'),
+                      },
+                      {
+                        value: 'keywords',
+                        title: t('triggerKeywords'),
+                        hint: t('triggerKeywordsHint'),
+                      },
+                    ] as const
+                  ).map((option) => {
+                    const selected =
+                      option.value === 'any'
+                        ? form.matchType === 'any'
+                        : form.matchType !== 'any';
+                    return (
+                      <label
+                        key={option.value}
+                        className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border p-3"
+                        style={{
+                          borderColor: selected ? PINE : SAND,
+                          background: selected ? '#E3EBDD' : '#FFFFFF',
+                        }}
+                      >
+                        <input
+                          type="radio"
+                          name="rule-trigger"
+                          checked={selected}
+                          onChange={() =>
+                            setForm({
+                              ...form,
+                              matchType:
+                                option.value === 'any' ? 'any' : 'contains',
+                            })
+                          }
+                          className="mt-0.5 h-5 w-5 shrink-0 accent-[#3E5A3F]"
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-[#0B0F0D]">
+                            {option.title}
+                          </span>
+                          <span className="mt-0.5 block text-xs opacity-70">
+                            {option.hint}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              {form.matchType !== 'any' &&
+                field(
+                  t('keyword'),
+                  <input
+                    value={form.keyword}
+                    onChange={(e) =>
+                      setForm({ ...form, keyword: e.target.value })
+                    }
+                    className={inputClass}
+                    style={{ borderColor: SAND }}
+                    maxLength={658}
+                    required
+                  />,
+                  t('keywordHint')
+                )}
+              {form.matchType !== 'any' &&
+                field(
+                  t('matchType'),
+                  <select
+                    value={form.matchType}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        matchType: e.target.value as 'exact' | 'contains',
+                      })
+                    }
+                    className={inputClass}
+                    style={{ borderColor: SAND }}
+                  >
+                    <option value="exact">{t('matchExact')}</option>
+                    <option value="contains">{t('matchContains')}</option>
+                  </select>
+                )}
               {field(
                 t('ruleName'),
                 <input
@@ -1113,23 +1195,6 @@ export function InstagramRules({
                   style={{ borderColor: SAND }}
                   maxLength={80}
                 />
-              )}
-              {field(
-                t('matchType'),
-                <select
-                  value={form.matchType}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      matchType: e.target.value as 'exact' | 'contains',
-                    })
-                  }
-                  className={inputClass}
-                  style={{ borderColor: SAND }}
-                >
-                  <option value="exact">{t('matchExact')}</option>
-                  <option value="contains">{t('matchContains')}</option>
-                </select>
               )}
               {field(
                 t('scope'),
@@ -1235,6 +1300,7 @@ export function InstagramRules({
             <div className="min-w-0 lg:sticky lg:top-4">
               <RulePreview
                 keyword={form.keyword}
+                anyComment={form.matchType === 'any'}
                 publicReplyText={form.publicReplyText}
                 privateDmText={form.privateDmText}
                 buttonTitle={form.buttonTitle}

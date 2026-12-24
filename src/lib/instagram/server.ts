@@ -210,7 +210,7 @@ interface RuleRow {
   id: string;
   name: string;
   keyword: string;
-  match_type: "exact" | "contains";
+  match_type: "exact" | "contains" | "any";
   media_id: string | null;
   public_reply_text: string | null;
   private_dm_text: string;

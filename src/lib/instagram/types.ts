@@ -40,13 +40,14 @@ export interface IgMessageRow {
   createdAt: string;
 }
 
-export type KeywordMatchType = 'exact' | 'contains';
+export type KeywordMatchType = 'exact' | 'contains' | 'any';
 
 export interface IgCommentRule {
   id: string;
   name: string;
   /** One keyword, or several comma-separated ("DEMO, price, details");
-   * any entry triggers. Matching is case-insensitive. */
+   * any entry triggers. Matching is case-insensitive. Empty string
+   * when matchType is 'any' (every comment triggers). */
   keyword: string;
   matchType: KeywordMatchType;
   /** null = all posts/reels. */
@@ -78,7 +79,7 @@ export interface IgCommentEvent {
 /** Validated rule input from the rules API / UI form. */
 export interface IgCommentRuleInput {
   name: string;
-  /** Canonical comma-joined keyword list (see IgCommentRule.keyword). */
+  /** Canonical comma-joined keyword list; '' for matchType 'any'. */
   keyword: string;
   matchType: KeywordMatchType;
   mediaId: string | null;
