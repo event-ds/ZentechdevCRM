@@ -25,6 +25,7 @@ import { BrandLogo } from '@/components/brand-logo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { PlanMatrixSection } from '@/components/plan3/plan-matrix-section';
 
 /**
  * ZenDev hub — password-gated home for the internal team tools
@@ -349,6 +350,7 @@ function ZenDevPageInner() {
 
       <HubSection title={t('toolsTitle')} links={TOOL_LINKS} t={t} />
       <HubSection title={t('advancedTitle')} links={ADVANCED_LINKS} t={t} />
+      <PlanMatrixSection />
     </div>
   );
 }

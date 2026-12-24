@@ -12,6 +12,7 @@ import {
   MessageSquare,
   Radio,
   Settings,
+  Sparkles,
   Users,
 } from "lucide-react";
 
@@ -105,6 +106,10 @@ export const navItems: NavItem[] = [
   { href: "/contacts", prefetch: false, labelKey: "contacts", icon: Users, group: "more" },
   { href: "/pipelines", prefetch: false, labelKey: "pipelines", icon: GitBranch, group: "more" },
   { href: "/broadcasts", prefetch: false, labelKey: "broadcasts", icon: Radio, group: "more" },
+  // Plan 3 Studio OS — page itself plan-gates (lock screen for
+  // Plan 1/2, data blocked by RLS); nav row stays discoverable as
+  // the upgrade surface.
+  { href: "/studio", prefetch: false, labelKey: "studio", icon: Sparkles, group: "more", beta: true },
   // ZenDev hub — password-gated internal tools (Automations / Flows /
   // AI Agents). Last in "more" so it sits directly above Settings in
   // both the sidebar and the mobile More sheet (Settings is appended

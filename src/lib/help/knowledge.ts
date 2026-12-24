@@ -1,0 +1,748 @@
+/**
+ * In-CRM help knowledge base + local retrieval engine.
+ *
+ * This is the always-available fallback brain for the floating
+ * Muse/Jerry help chatbot. The API route may first ask the Muse
+ * brain (env MUSE_BRAIN_URL — see src/app/api/help/chat/route.ts);
+ * when that is unset, unreachable, or unsure, answers come from
+ * here. No OpenAI / Anthropic model is ever used for help.
+ *
+ * Flow contract (product rule): the AI answers FIRST. Only when
+ * the answer is low-confidence, or the user taps "Not solved",
+ * does the UI create a support ticket for the ZenTechDev support
+ * team in Muse (POST /api/help/tickets). WhatsApp is only a
+ * fallback link on that escalation card, never the first route.
+ *
+ * Plan awareness: every entry carries `minPlan` (mirroring
+ * src/lib/plan-gate.ts, rebalanced: Plan 1 = basic capture only
+ * (website + WhatsApp/IG instant reply, inbox, basic contacts);
+ * Plan 2 = + qualification, calendar booking, follow-up LITE,
+ * pipelines, broadcasts; Plan 3 = full money/ops Studio OS).
+ * Answers for a locked feature explain what it does, say which
+ * plan unlocks it, and route upgrades through ZenTechDev.
+ * No pricing figures anywhere — tiers are named, never priced.
+ */
+
+import { normalizePlanTier, type PlanTier } from '@/lib/plan-gate';
+
+export type HelpLang = 'en' | 'hinglish';
+
+export interface HelpEntry {
+  id: string;
+  title: string;
+  /** Lowercase match phrases/words (English + Hinglish spellings). */
+  keywords: string[];
+  /** Minimum plan tier that unlocks the feature (default 1). */
+  minPlan?: PlanTier;
+  answer: Record<HelpLang, string>;
+}
+
+export interface HelpAnswer {
+  answer: string;
+  lang: HelpLang;
+  plan: PlanTier;
+  /** 0..1 retrieval confidence. Below ESCALATE_BELOW = unsure. */
+  confidence: number;
+  matchedId: string | null;
+  /** True when unsure — UI offers the support-ticket escalation. */
+  escalate: boolean;
+  /** WhatsApp fallback link, question prefilled. Fallback only. */
+  escalationUrl: string;
+  source: 'local' | 'muse-brain';
+}
+
+export const ESCALATE_BELOW = 0.35;
+
+/** ZenTechDev WhatsApp (fallback only — tickets are the main route). */
+export const SUPPORT_WHATSAPP = '917424354909';
+
+export function escalationUrl(question: string, lang: HelpLang): string {
+  const intro =
+    lang === 'hinglish'
+      ? 'Hi ZenTechDev, CRM help chahiye. Mera sawaal: '
+      : 'Hi ZenTechDev, I need help with the CRM. My question: ';
+  return `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(
+    intro + question.trim()
+  )}`;
+}
+
+const e = (
+  id: string,
+  title: string,
+  keywords: string[],
+  en: string,
+  hinglish: string,
+  minPlan: PlanTier = 1
+): HelpEntry => ({ id, title, keywords, minPlan, answer: { en, hinglish } });
+
+export const HELP_KNOWLEDGE: HelpEntry[] = [
+  e(
+    'dashboard',
+    'Dashboard',
+    [
+      'dashboard',
+      'home screen',
+      'overview',
+      'kpi',
+      'stats',
+      'summary',
+      'aaj ka',
+      'report dikh',
+    ],
+    "The Dashboard is your home screen: today's new leads, unread WhatsApp chats, message volume, pipeline value, reply queue and recent activity — all in one glance. Tap any card to jump straight to that section (Inbox, Pipelines, Contacts). If a number looks stale, pull to refresh or reopen the tab; it reads live CRM data.",
+    'Dashboard aapki home screen hai: aaj ke new leads, unread WhatsApp chats, message volume, pipeline value, reply queue aur recent activity — sab ek nazar mein. Kisi bhi card par tap karo, seedha us section (Inbox, Pipelines, Contacts) mein pahunch jaoge. Number purana lage to refresh karo ya tab dobara kholo; ye live CRM data dikhata hai.'
+  ),
+  e(
+    'whatsapp-inbox',
+    'WhatsApp Inbox',
+    [
+      'whatsapp inbox',
+      'inbox',
+      'chat reply',
+      'message reply',
+      'customer chat',
+      'reply kaise',
+      'chat khol',
+      'unread',
+    ],
+    'WhatsApp Inbox (bottom bar / sidebar) shows every customer conversation in one list, newest first, with unread badges. Open a chat to reply with text, media or a quick reply. The AI assistant can auto-reply to common questions; you can take over any chat manually at any time — your manual reply always wins. Use search at the top to find a customer by name or number.',
+    'WhatsApp Inbox (bottom bar / sidebar) mein saari customer chats ek list mein dikhti hain, nayi wali upar, unread badge ke saath. Chat kholo aur text, media ya quick reply se jawab do. AI assistant common sawaalon ka auto-reply kar sakta hai; aap kabhi bhi manually takeover kar sakte ho — aapka manual reply hamesha final hota hai. Upar search se customer ko naam ya number se dhoondo.'
+  ),
+  e(
+    'whatsapp-number-setup',
+    'WhatsApp number setup',
+    [
+      'whatsapp number setup',
+      'number connect',
+      'number jod',
+      'whatsapp connect',
+      'api setup',
+      'number change',
+      'otp',
+      'verify number',
+      'cloud api',
+    ],
+    'Your WhatsApp business number is connected to the CRM by the ZenTechDev team — it is not a self-serve setting, because the number, templates and webhooks must be verified together. If you want to connect a number, change the number, or messages are not sending/receiving, raise it here and the support team will set it up with you. Keep the SIM/phone with that number handy — a verification code is needed during setup. Never share that code with anyone except during the live setup call with ZenTechDev.',
+    'Aapka WhatsApp business number CRM se ZenTechDev team connect karti hai — ye self-serve setting nahi hai, kyunki number, templates aur webhooks saath mein verify hote hain. Number connect/change karna hai, ya messages jaa/aa nahi rahe, to yahin batao, support team aapke saath setup kar degi. Us number wala phone/SIM paas rakho — setup ke time verification code lagega. Wo code live setup call ke alawa kisi ke saath share mat karo.'
+  ),
+  e(
+    'templates',
+    'Message templates',
+    [
+      'template',
+      'templates',
+      'approved message',
+      '24 hour',
+      '24 ghante',
+      'window band',
+      'outside window',
+      'first message',
+    ],
+    "WhatsApp rule: you can freely chat within 24 hours of the customer's last message. Outside that window, only a pre-approved template message can restart the conversation. Templates are created and approved through ZenTechDev (Meta reviews each one), then they appear in your composer/broadcast picker. If a template is rejected or you need a new one (offer, reminder, follow-up), tell the support team the exact wording you want.",
+    'WhatsApp ka rule: customer ke last message ke 24 ghante ke andar free chat kar sakte ho. Uske baad sirf pre-approved template message se baat dobara shuru hoti hai. Templates ZenTechDev ke through bante aur approve hote hain (Meta har ek ko review karta hai), phir wo aapke composer/broadcast picker mein dikhte hain. Template reject ho ya naya chahiye (offer, reminder, follow-up), to exact wording support team ko bata do.'
+  ),
+  e(
+    'opt-out',
+    'Opt-out / STOP',
+    [
+      'opt out',
+      'opt-out',
+      'stop message',
+      'unsubscribe',
+      'block list',
+      'band karo message',
+      'spam complaint',
+    ],
+    'If a customer replies STOP (or asks to stop), the CRM marks them opted out and they are excluded from broadcasts and automations automatically. Never message an opted-out customer again unless they message you first and clearly opt back in. Respecting opt-outs protects your WhatsApp number from being restricted by Meta.',
+    'Agar customer STOP reply kare (ya band karne ko bole), CRM unhe opted-out mark kar deta hai aur wo broadcasts/automations se automatically bahar ho jaate hain. Opted-out customer ko dobara message mat karo, jab tak wo khud pehle message karke clearly haan na bole. Opt-out respect karne se aapka WhatsApp number Meta restriction se bacha rehta hai.'
+  ),
+  e(
+    'instagram-comment-dm',
+    'Instagram comment-to-DM',
+    [
+      'instagram',
+      'comment to dm',
+      'comment dm',
+      'reel comment',
+      'post comment',
+      'insta dm',
+      'comment par dm',
+      'auto dm',
+    ],
+    'Instagram comment-to-DM: when someone comments on your post/reel, the CRM can send them a private DM automatically (with your link/button) plus an optional public reply. Open the Instagram tab → Rules to see your active rule, the public reply text and the DM text, and the Trigger Log to see who triggered it. Connecting/reconnecting the Instagram account itself is done by ZenTechDev — if the tab shows disconnected, raise it here.',
+    'Instagram comment-to-DM: jab koi aapki post/reel par comment karta hai, CRM use automatically private DM bhej sakta hai (aapke link/button ke saath) aur chaaho to public reply bhi. Instagram tab → Rules mein apni active rule, public reply aur DM text dekho, aur Trigger Log mein dekho kisne trigger kiya. Instagram account connect/reconnect ZenTechDev karta hai — tab mein disconnected dikhe to yahin batao.'
+  ),
+  e(
+    'instagram-trigger-type',
+    'Any comment vs specific keywords',
+    [
+      'anything',
+      'any comment',
+      'specific keyword',
+      'keyword trigger',
+      'demo keyword',
+      'har comment',
+      'sirf keyword',
+      'trigger type',
+    ],
+    "You choose how comment-to-DM triggers: 'Any comment' fires on every comment on your posts/reels — best for maximum leads. 'Specific keywords' fires only when the comment contains your chosen word (for example DEMO or PRICE) — best when you ask viewers to comment a word in the reel. You can switch the trigger type and edit the keyword list in Instagram → Rules; the change applies to new comments from then on.",
+    "Comment-to-DM trigger aap choose karte ho: 'Any comment' har comment par chalta hai — zyada leads ke liye best. 'Specific keywords' sirf tab chalta hai jab comment mein aapka chuna word ho (jaise DEMO ya PRICE) — jab reel mein viewers ko ek word comment karne ko bolo, tab best. Trigger type aur keyword list Instagram → Rules mein badal sakte ho; change uske baad ke naye comments par lagega."
+  ),
+  e(
+    'contacts',
+    'Contacts',
+    [
+      'contact',
+      'contacts',
+      'customer list',
+      'lead add',
+      'import',
+      'csv',
+      'number add',
+      'tag lagao',
+      'tags',
+    ],
+    "Contacts is your customer/lead book: name, number, tags and history for everyone who has messaged you. New WhatsApp/Instagram leads are added automatically. You can also add a contact manually, import a list, search, and tag contacts (for example 'wedding', 'hot lead') — tags are what you later use to pick a broadcast audience or filter the pipeline. Basic contacts are included on every plan, starting with Plan 1.",
+    "Contacts aapki customer/lead book hai: naam, number, tags aur history, har us insaan ki jisne message kiya. Naye WhatsApp/Instagram leads automatically add ho jaate hain. Aap manually contact add, list import, search, aur tags bhi laga sakte ho (jaise 'wedding', 'hot lead') — tags se hi baad mein broadcast audience choose hoti hai aur pipeline filter hota hai. Basic contacts har plan mein milte hain, Plan 1 se shuru."
+  ),
+  e(
+    'pipelines',
+    'Pipelines',
+    [
+      'pipeline',
+      'pipelines',
+      'deal',
+      'stage',
+      'kanban',
+      'lead stage',
+      'booking stage',
+      'deal move',
+    ],
+    'Pipelines shows your leads as cards moving through stages (for example New → Contacted → Quoted → Booked → Lost). Drag a card (or open it and change the stage) as the conversation progresses, and set the deal value/date so the Dashboard totals stay true. A lead sitting too long in one stage is your follow-up list — work it daily. Pipelines are included from Plan 2.',
+    'Pipelines mein leads cards ki tarah stages mein aage badhte dikhte hain (jaise New → Contacted → Quoted → Booked → Lost). Baat aage badhe to card drag karo (ya khol ke stage badlo), aur deal value/date set rakho taaki Dashboard totals sahi rahein. Jo lead ek stage mein zyada din ruka hai, wahi aapki follow-up list hai — roz use clear karo. Pipelines Plan 2 aur upar mein milta hai.',
+    2
+  ),
+  e(
+    'broadcasts',
+    'Broadcasts',
+    [
+      'broadcast',
+      'bulk message',
+      'sabko message',
+      'campaign message',
+      'offer bhejo',
+      'announcement',
+    ],
+    'Broadcasts send one approved template message to a chosen audience (by tag or contact list). Pick the template, pick the audience, review the count, then send now or schedule. Opted-out contacts are excluded automatically. Send only to people who expect to hear from you — spam complaints can restrict your WhatsApp number. Delivery/read stats appear on the broadcast after sending. Broadcasts are included from Plan 2.',
+    'Broadcasts se ek approved template message chosen audience ko jaata hai (tag ya contact list se). Template choose karo, audience choose karo, count check karo, phir abhi bhejo ya schedule karo. Opted-out contacts automatically bahar rehte hain. Sirf unhi ko bhejo jo aapse sunna expect karte hain — spam complaints se WhatsApp number restrict ho sakta hai. Bhejne ke baad delivery/read stats broadcast par dikhte hain. Broadcasts Plan 2 aur upar mein milte hain.',
+    2
+  ),
+  e(
+    'notifications',
+    'Notifications',
+    [
+      'notification',
+      'notifications',
+      'alert',
+      'bell',
+      'new lead alert',
+      'pata kaise chalega',
+    ],
+    'Notifications collects CRM alerts in one place: new leads, new messages needing a reply, booking/date events and system updates. The bell/bottom-bar badge shows the unread count. Tap a notification to jump to the exact chat or lead. If alerts feel too many or too few, tell support which events you want — do not just ignore the badge, a hot lead may be waiting.',
+    'Notifications mein CRM ke saare alerts ek jagah milte hain: naye leads, reply maangte naye messages, booking/date events aur system updates. Bell/bottom-bar badge unread count dikhata hai. Notification tap karo, seedha usi chat ya lead par pahunch jaoge. Alerts zyada ya kam lagein to support ko batao kaunse events chahiye — badge ignore mat karo, hot lead wait kar raha ho sakta hai.'
+  ),
+  e(
+    'meta-ads',
+    'Meta Ads',
+    [
+      'meta ads',
+      'facebook ads',
+      'instagram ads',
+      'ad leads',
+      'ads dashboard',
+      'campaign result',
+      'ad spend',
+      'roas',
+    ],
+    'Meta Ads shows your Facebook/Instagram ad campaigns and the leads they bring, inside the CRM — so an ad lead lands in the same inbox/pipeline as your WhatsApp leads. Ad account connection is set up by ZenTechDev; if the Ads tab is empty or disconnected, raise it here instead of changing settings yourself. Tip: reply to ad leads within minutes — speed is what turns ad clicks into bookings.',
+    'Meta Ads mein aapke Facebook/Instagram ad campaigns aur unse aaye leads CRM ke andar dikhte hain — ad lead bhi wahi inbox/pipeline mein aata hai jahan WhatsApp leads aate hain. Ad account connection ZenTechDev set up karta hai; Ads tab khaali ya disconnected dikhe to khud settings badalne ke bajaye yahin batao. Tip: ad leads ko minutes mein reply karo — speed hi ad clicks ko bookings mein badalti hai.',
+    3
+  ),
+  e(
+    'zendev-locked',
+    'ZenDev (locked)',
+    [
+      'zendev',
+      'locked',
+      'password',
+      'api key',
+      'automation setup',
+      'flow setup',
+      'ai agent setup',
+      'settings api',
+      'unlock',
+    ],
+    'ZenDev is the locked ZenTechDev developer area (automations, flows, AI agent and API setup). It is intentionally password-locked on every client account — you never need to open it. Anything inside it (WhatsApp/Instagram/Meta API connection, automation or AI-agent changes) is set up and managed for you by ZenTechDev. Just tell us here what you want changed and the support team will do it.',
+    'ZenDev locked ZenTechDev developer area hai (automations, flows, AI agent aur API setup). Ye har client account par jaan-bujh kar password-locked hai — aapko ise kholne ki kabhi zaroorat nahi. Iske andar ki har cheez (WhatsApp/Instagram/Meta API connection, automation ya AI-agent changes) ZenTechDev aapke liye set up aur manage karta hai. Bas yahin bata do kya change chahiye, support team kar degi.'
+  ),
+  e(
+    'booking',
+    'Booking, qualification & calendar',
+    [
+      'booking',
+      'calendar',
+      'appointment',
+      'meeting book',
+      'call book',
+      'slot',
+      'date book',
+      'schedule call',
+      'qualification',
+      'qualify',
+      'budget pooch',
+      'lead qualify',
+    ],
+    "Booking & qualification (Plan 2 and above): the AI assistant qualifies the lead and collects the customer's details on WhatsApp/Instagram — date, budget, location, name — and books a call/meeting into the calendar, then confirms to the customer automatically. You just show up to the booked calls and see them in the CRM. If booking questions or timings need changing, tell support the new script/hours.",
+    'Booking & qualification (Plan 2 aur upar): AI assistant lead ko qualify karke WhatsApp/Instagram par customer ki details leta hai — date, budget, location, naam — aur calendar mein call/meeting book karke customer ko automatically confirm kar deta hai. Aapko bas booked calls par aana hai, wo CRM mein dikhti hain. Booking sawaal ya timings badalne hon to naya script/hours support ko bata do.',
+    2
+  ),
+  e(
+    'studio-overview',
+    'Studio OS (Plan 3)',
+    ['studio', 'studio os', 'plan 3 features', 'full studio'],
+    'Studio OS is the Plan 3 suite inside the CRM: quotations, payments tracking, date holds, full follow-up autopilot, lead scoring, missed-call recovery, reviews & referrals, event operations, ROI reports, reactivation, multi-language and a client portal. Open the Studio tab to use it. If the Studio tab shows a lock, your account is not on Plan 3 yet — ask ZenTechDev about upgrading.',
+    'Studio OS Plan 3 ki suite hai CRM ke andar: quotations, payments tracking, date holds, full follow-up autopilot, lead scoring, missed-call recovery, reviews & referrals, event operations, ROI reports, reactivation, multi-language aur client portal. Use karne ke liye Studio tab kholo. Studio tab par lock dikhe to aapka account abhi Plan 3 par nahi hai — upgrade ke liye ZenTechDev se baat karo.',
+    3
+  ),
+  e(
+    'quotation',
+    'Quotations',
+    [
+      'quotation',
+      'quote bhejo',
+      'estimate',
+      'proposal',
+      'package price bhejna',
+    ],
+    'Quotations (Studio OS, Plan 3): build a quotation per customer — you customise the budget and what is included for that client — then send it as a clean link/PDF on WhatsApp. The customer views it, and acceptance is tracked in the CRM so you know who opened it and who said yes.',
+    'Quotations (Studio OS, Plan 3): har customer ke liye quotation banao — budget aur kya-kya included hai, wo us client ke hisaab se customise karo — phir saaf link/PDF WhatsApp par bhejo. Customer use dekhta hai, aur acceptance CRM mein track hoti hai, taaki pata chale kisne khola aur kisne haan bola.',
+    3
+  ),
+  e(
+    'payments',
+    'Payments tracking',
+    [
+      'payment',
+      'payments',
+      'advance',
+      'due amount',
+      'balance',
+      'payment reminder',
+      'paisa track',
+    ],
+    "Payments (Studio OS, Plan 3) tracks advance, balance and due dates per booking, and can remind the customer on WhatsApp before a due date — so money follow-ups stop depending on your memory. Record each payment as it arrives and the booking's balance updates everywhere.",
+    'Payments (Studio OS, Plan 3) har booking ka advance, balance aur due dates track karta hai, aur due date se pehle customer ko WhatsApp par remind bhi kar sakta hai — taaki paiso ke follow-ups aapki yaad par na rukein. Jaise payment aaye, record kar do, booking ka balance har jagah update ho jaata hai.',
+    3
+  ),
+  e(
+    'date-hold',
+    'Date holds',
+    ['date hold', 'date block', 'date lock', 'calendar hold', 'date rok'],
+    'Date holds (Studio OS, Plan 3) let you soft-block a date for a serious enquiry while they decide, with an expiry — so two customers are never promised the same date, and an expired hold frees the date automatically. Convert the hold to a booking when the advance arrives.',
+    'Date holds (Studio OS, Plan 3) se aap serious enquiry ke liye date soft-block kar sakte ho jab tak wo decide kare, expiry ke saath — taaki ek date do customers ko promise na ho, aur expired hold date ko automatically free kar de. Advance aate hi hold ko booking mein badal do.',
+    3
+  ),
+  e(
+    'followup-lite',
+    'Follow-up LITE',
+    [
+      'follow up lite',
+      'welcome message',
+      'reminder basic',
+      'no-show',
+      'no show',
+      'appointment reminder',
+      'booking reminder',
+    ],
+    'Follow-up LITE (Plan 2 and above) covers the basics automatically: a welcome message for new leads, a reminder before a booked call/meeting, and a polite no-show message if they miss it. Full multi-step follow-up sequences for quiet leads are Follow-up Autopilot on Plan 3.',
+    'Follow-up LITE (Plan 2 aur upar) basics automatically sambhalta hai: naye leads ke liye welcome message, booked call/meeting se pehle reminder, aur miss ho jaaye to polite no-show message. Chup leads ke liye full multi-step follow-up sequences Plan 3 ke Follow-up Autopilot mein milti hain.',
+    2
+  ),
+  e(
+    'followup-autopilot',
+    'Follow-up autopilot (full sequences)',
+    [
+      'follow up',
+      'followup',
+      'follow-up',
+      'autopilot',
+      'reminder automatic',
+      'ghost',
+      'reply nahi aaya',
+      'sequence',
+    ],
+    'Follow-up autopilot (Studio OS, Plan 3) runs full follow-up sequences automatically for leads who went quiet — after a quotation, after a chat, before a held date expires — and stops the moment they reply or opt out. (Plan 2 includes Follow-up LITE: welcome, booking reminder and no-show basics.) You set the rhythm once with ZenTechDev; the CRM does the chasing.',
+    'Follow-up autopilot (Studio OS, Plan 3) chup ho gaye leads ke liye full follow-up sequences automatically chalata hai — quotation ke baad, chat ke baad, held date expire hone se pehle — aur reply ya opt-out aate hi ruk jaata hai. (Plan 2 mein Follow-up LITE milta hai: welcome, booking reminder aur no-show basics.) Rhythm ek baar ZenTechDev ke saath set karo; peeche padne ka kaam CRM karega.',
+    3
+  ),
+  e(
+    'lead-score',
+    'Lead scoring',
+    [
+      'lead score',
+      'lead scoring',
+      'hot lead',
+      'priority lead',
+      'kaunsi lead pehle',
+    ],
+    'Lead scoring (Studio OS, Plan 3) ranks leads hot/warm/cold from their behaviour — replies, budget shared, date urgency, quotation opened — so you call the most likely buyers first instead of working the list top to bottom.',
+    'Lead scoring (Studio OS, Plan 3) leads ko unke behaviour se hot/warm/cold rank karta hai — replies, budget bataya, date ki urgency, quotation khola — taaki aap sabse zyada chance wale buyers ko pehle call karo, list upar se neeche ghisne ke bajaye.',
+    3
+  ),
+  e(
+    'reviews',
+    'Reviews & referrals',
+    [
+      'review',
+      'reviews',
+      'google review',
+      'feedback maango',
+      'rating',
+      'referral',
+      'refer karo',
+    ],
+    'Reviews (Studio OS, Plan 3) asks happy customers for a review automatically after the event/service, on WhatsApp, with your review link — timed when they are happiest, without you remembering to ask each time — and it can also ask happy customers to refer friends, turning one booking into the next lead.',
+    'Reviews (Studio OS, Plan 3) event/service ke baad khush customers se automatically WhatsApp par review maangta hai, aapke review link ke saath — sahi time par, bina aapko har baar yaad karke maange — aur khush customers se doston ko refer karne ko bhi keh sakta hai, ek booking se agli lead ban jaati hai.',
+    3
+  ),
+  e(
+    'event-ops',
+    'Event operations',
+    [
+      'event ops',
+      'event operations',
+      'event checklist',
+      'vendor',
+      'team task',
+      'event day',
+    ],
+    "Event operations (Studio OS, Plan 3) keeps each event's checklist, vendors, team tasks and timeline in one place in the CRM, so event-day coordination does not live in scattered chats and calls.",
+    'Event operations (Studio OS, Plan 3) har event ki checklist, vendors, team tasks aur timeline CRM mein ek jagah rakhta hai, taaki event-day coordination bikhri chats aur calls mein na ghume.',
+    3
+  ),
+  e(
+    'roi',
+    'ROI reports',
+    [
+      'roi',
+      'report',
+      'ads result',
+      'kitna fayda',
+      'revenue report',
+      'lead source',
+    ],
+    'ROI reports (Studio OS, Plan 3) show where bookings and revenue came from — WhatsApp, Instagram, ads, referrals — so you can see which channel actually pays and put effort/money there.',
+    'ROI reports (Studio OS, Plan 3) dikhate hain bookings aur revenue kahan se aaya — WhatsApp, Instagram, ads, referrals — taaki pata chale kaunsa channel asal mein paisa deta hai aur effort/paisa wahi lage.',
+    3
+  ),
+  e(
+    'client-portal',
+    'Client portal',
+    ['portal', 'client portal', 'customer link', 'client login'],
+    "Client portal (Studio OS, Plan 3) gives each booked customer a private link to see their quotation, payments, dates and event details — fewer 'bhaiya, update kya hai?' calls, everything self-serve for the customer.",
+    "Client portal (Studio OS, Plan 3) har booked customer ko ek private link deta hai jahan wo apni quotation, payments, dates aur event details dekh sakta hai — 'bhaiya, update kya hai?' wali calls kam, sab customer ke liye self-serve.",
+    3
+  ),
+  e(
+    'missed-call',
+    'Missed-call recovery',
+    ['missed call', 'miss call', 'call miss', 'phone nahi uthaya', 'call back'],
+    "Missed-call recovery (Studio OS, Plan 3): when a customer's call is missed, the CRM automatically sends them a WhatsApp message so the enquiry is not lost, and logs it as a lead to call back.",
+    'Missed-call recovery (Studio OS, Plan 3): customer ki call miss ho jaaye to CRM automatically unhe WhatsApp message bhej deta hai taaki enquiry khoye nahi, aur use call-back lead ke roop mein log kar deta hai.',
+    3
+  ),
+  e(
+    'reactivation',
+    'Reactivation',
+    [
+      'reactivation',
+      'old leads',
+      'purane leads',
+      'dead leads',
+      'win back',
+      'dobara jagao',
+    ],
+    'Reactivation (Studio OS, Plan 3) runs campaigns to old/quiet leads and past customers — seasonal offers, date reminders, check-ins — to bring bookings out of the list you already have, respecting opt-outs.',
+    'Reactivation (Studio OS, Plan 3) purane/chup leads aur past customers ke liye campaigns chalata hai — seasonal offers, date reminders, check-ins — taaki jo list aapke paas pehle se hai, usi se bookings niklein, opt-outs ka respect karke.',
+    3
+  ),
+  e(
+    'multi-language',
+    'Multi-language',
+    [
+      'multi language',
+      'multi-language',
+      'language',
+      'hindi mein reply',
+      'gujarati',
+      'marathi',
+      'bhasha',
+    ],
+    'Multi-language (Studio OS, Plan 3): the AI assistant replies to customers in their language, so enquiries are not lost just because the customer wrote in Hindi or another language instead of English.',
+    'Multi-language (Studio OS, Plan 3): AI assistant customers ko unhi ki bhasha mein reply karta hai, taaki enquiry sirf isliye na khoye ki customer ne English ke bajaye Hindi ya kisi aur bhasha mein likha.',
+    3
+  ),
+  e(
+    'plans-compare',
+    'Plan 1 vs 2 vs 3',
+    [
+      'plan 1',
+      'plan 2',
+      'plan 3',
+      'plans',
+      'difference',
+      'fark',
+      'which plan',
+      'mera plan',
+      'upgrade',
+      'features list',
+    ],
+    'Plan 1 is basic capture: website + WhatsApp & Instagram instant replies, the inbox, and basic contacts — leads come in and get answered fast. Plan 2 adds qualification, calendar booking, Follow-up LITE (welcome / reminder / no-show), pipelines and broadcasts — leads get qualified, booked and organised. Plan 3 (Studio OS) is the full money-and-operations suite: quotations, payments, date holds, full follow-up autopilot sequences, lead scoring, missed-call recovery, reviews & referrals, event ops, ROI & Meta Ads dashboard, reactivation, client portal and multi-language. To upgrade, contact ZenTechDev — they switch your account plan for you.',
+    'Plan 1 basic capture hai: website + WhatsApp & Instagram instant replies, inbox, aur basic contacts — leads aate hain aur turant jawab milta hai. Plan 2 mein qualification, calendar booking, Follow-up LITE (welcome / reminder / no-show), pipelines aur broadcasts judte hain — leads qualify, book aur organise hote hain. Plan 3 (Studio OS) full money-and-operations suite hai: quotations, payments, date holds, full follow-up autopilot sequences, lead scoring, missed-call recovery, reviews & referrals, event ops, ROI & Meta Ads dashboard, reactivation, client portal aur multi-language. Upgrade ke liye ZenTechDev se baat karo — wo aapke account ka plan switch kar denge.'
+  ),
+  e(
+    'settings-profile',
+    'Settings & profile',
+    [
+      'settings',
+      'profile',
+      'name change',
+      'photo',
+      'team member',
+      'add member',
+      'logout',
+      'sign out',
+    ],
+    'Settings (last item in the menu) holds your profile, team members and account preferences. API/connection settings are deliberately not there — ZenTechDev manages those in the locked ZenDev area. If a teammate cannot log in or needs access, add them from Settings or ask support.',
+    'Settings (menu ka last item) mein aapki profile, team members aur account preferences hain. API/connection settings jaan-bujh kar wahan nahi hain — wo ZenTechDev locked ZenDev area mein manage karta hai. Teammate login na kar paaye ya access chahiye to Settings se add karo ya support se bolo.'
+  ),
+  e(
+    'not-working',
+    'Something not working',
+    [
+      'not working',
+      'kaam nahi',
+      'error',
+      'bug',
+      'message nahi ja raha',
+      'message nahi aa raha',
+      'slow',
+      'load nahi',
+      'blank',
+    ],
+    "Quick checks first: refresh/reopen the CRM, check your internet, and confirm the customer's number is correct with country code. If WhatsApp messages are not sending or arriving, or Instagram DMs stopped, that is usually a connection issue ZenTechDev must fix from the locked setup — describe exactly what you tapped and what you saw, and if this does not solve it, tap 'Not solved' below and the support team gets a ticket with your details.",
+    "Pehle quick checks: CRM refresh/dobara kholo, internet check karo, aur customer ka number country code ke saath sahi hai ya nahi dekho. WhatsApp messages jaa/aa nahi rahe, ya Instagram DMs ruk gaye, to ye aam taur par connection issue hota hai jo ZenTechDev ko locked setup se fix karna padta hai — exact batao kya tap kiya aur kya dikha, aur isse solve na ho to neeche 'Not solved' tap karo, support team ko aapki details ke saath ticket mil jaayega."
+  ),
+];
+
+const HINGLISH_MARKERS = [
+  'kaise',
+  'kya',
+  'hai',
+  'hain',
+  'mera',
+  'meri',
+  'mujhe',
+  'nahi',
+  'nahin',
+  'chahiye',
+  'batao',
+  'bata',
+  'karo',
+  'karna',
+  'kaam',
+  'bhejo',
+  'bhejna',
+  'dikha',
+  'dikh',
+  'raha',
+  'rahi',
+  'hoga',
+  'hogi',
+  'wala',
+  'wali',
+  'kyun',
+  'kyu',
+  'kab',
+  'kahan',
+  'kaun',
+  'aapka',
+  'aapki',
+  'hum',
+  'bhai',
+  'mat',
+  'lagao',
+  'khol',
+  'band',
+  'chalu',
+  'samjhao',
+  'samajh',
+  'fark',
+  'kitna',
+];
+
+/** Simple Hinglish auto-detect: Devanagari script or marker words. */
+export function detectLang(text: string): HelpLang {
+  if (/[ऀ-ॿ]/.test(text)) return 'hinglish';
+  const words = new Set(tokenize(text));
+  let hits = 0;
+  for (const m of HINGLISH_MARKERS) if (words.has(m)) hits += 1;
+  return hits >= 2 ? 'hinglish' : 'en';
+}
+
+export function tokenize(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/[\s-]+/)
+    .filter((w) => w.length > 1);
+}
+
+const STOP = new Set([
+  'the',
+  'a',
+  'an',
+  'to',
+  'of',
+  'in',
+  'on',
+  'is',
+  'are',
+  'how',
+  'do',
+  'does',
+  'i',
+  'my',
+  'me',
+  'can',
+  'what',
+  'where',
+  'when',
+  'for',
+  'and',
+  'or',
+  'it',
+  'this',
+  'that',
+  'with',
+  'from',
+  'ko',
+  'ka',
+  'ki',
+  'ke',
+  'mein',
+  'se',
+  'par',
+  'aur',
+  'bhi',
+  'toh',
+  'ye',
+  'wo',
+  'ek',
+]);
+
+function scoreEntry(
+  entry: HelpEntry,
+  question: string,
+  tokens: string[]
+): number {
+  const q = ` ${question.toLowerCase()} `;
+  let score = 0;
+  for (const kw of entry.keywords) {
+    if (kw.includes(' ')) {
+      if (q.includes(kw)) score += 4; // phrase match = strong signal
+    } else if (
+      tokens.includes(kw) ||
+      tokens.includes(`${kw}s`) ||
+      (kw.endsWith('s') && tokens.includes(kw.slice(0, -1)))
+    ) {
+      score += 2;
+    }
+  }
+  for (const t of tokenize(entry.title)) {
+    if (!STOP.has(t) && tokens.includes(t)) score += 1.5;
+  }
+  return score;
+}
+
+function lockedNote(entry: HelpEntry, plan: PlanTier, lang: HelpLang): string {
+  if ((entry.minPlan ?? 1) <= plan) return '';
+  return lang === 'hinglish'
+    ? `\n\nNote: ye feature Plan ${entry.minPlan} mein unlock hota hai — aapka account abhi Plan ${plan} par hai. Upgrade ke liye ZenTechDev se baat karo, wo account switch kar denge.`
+    : `\n\nNote: this feature unlocks on Plan ${entry.minPlan} — your account is currently on Plan ${plan}. Contact ZenTechDev to upgrade and they will switch your account.`;
+}
+
+const UNSURE: Record<HelpLang, string> = {
+  en: "I am not fully sure about that one, so I do not want to guess. Tap 'Not solved' below and I will create a support ticket for the ZenTechDev team with your question — a human will take it from there. You can also rephrase, or ask me about Dashboard, WhatsApp, Instagram, contacts, pipelines, broadcasts, notifications, ads, booking or Studio OS.",
+  hinglish:
+    "Is sawaal par main poori tarah sure nahi hoon, to guess nahi karna chahta. Neeche 'Not solved' tap karo, main ZenTechDev team ke liye aapke sawaal ke saath support ticket bana dunga — wahan se human sambhal lega. Chaaho to sawaal dusre shabdon mein pooch lo, ya Dashboard, WhatsApp, Instagram, contacts, pipelines, broadcasts, notifications, ads, booking ya Studio OS ke baare mein poochho.",
+};
+
+/**
+ * Answer a help question from the local knowledge base.
+ * Plan-aware, language-aware, and honest about low confidence.
+ */
+export function answerHelp(
+  question: string,
+  opts: { plan?: number | null; lang?: HelpLang } = {}
+): HelpAnswer {
+  const plan = normalizePlanTier(opts.plan ?? 1);
+  const lang = opts.lang ?? detectLang(question);
+  const tokens = tokenize(question).filter((t) => !STOP.has(t));
+
+  let best: HelpEntry | null = null;
+  let bestScore = 0;
+  for (const entry of HELP_KNOWLEDGE) {
+    const s = scoreEntry(entry, question, tokens);
+    if (s > bestScore) {
+      bestScore = s;
+      best = entry;
+    }
+  }
+
+  // Normalise: a single strong phrase (4) or two keyword hits (4)
+  // is a confident match; one weak hit (<=2) is not.
+  const confidence = Math.min(1, bestScore / 6);
+  const escalate = !best || confidence < ESCALATE_BELOW;
+
+  return {
+    answer: escalate
+      ? UNSURE[lang]
+      : best!.answer[lang] + lockedNote(best!, plan, lang),
+    lang,
+    plan,
+    confidence: escalate ? confidence : Math.max(confidence, 0.4),
+    matchedId: escalate ? null : best!.id,
+    escalate,
+    escalationUrl: escalationUrl(question, lang),
+    source: 'local',
+  };
+}
+
+/** Starter suggestion chips shown in the empty chat. */
+export const HELP_SUGGESTIONS: Record<HelpLang, string[]> = {
+  en: [
+    'How does Instagram comment-to-DM work?',
+    'Any comment vs specific keywords?',
+    'Plan 1 vs 2 vs 3 — what is the difference?',
+    'How do broadcasts work?',
+    'What is ZenDev? It is locked',
+  ],
+  hinglish: [
+    'Instagram comment-to-DM kaise kaam karta hai?',
+    'Any comment vs specific keywords mein fark?',
+    'Plan 1, 2, 3 mein kya fark hai?',
+    'Broadcast kaise bhejte hain?',
+    'ZenDev locked kyun hai?',
+  ],
+};

@@ -12,6 +12,7 @@ import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
+import { HelpChatbot } from "@/components/help/help-chatbot";
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
 // itself can stay a server component and export metadata (noindex) —
@@ -124,6 +125,7 @@ function DashboardShellContent({ children }: { children: React.ReactNode }) {
       {/* Desktop alerts for new customer messages (opt-in via Settings →
           Your profile). Headless — renders nothing. */}
       <BrowserNotificationsListener />
+      <HelpChatbot />
       <Sidebar
         totalUnread={totalUnread}
         unreadNotifications={unreadNotifications}
