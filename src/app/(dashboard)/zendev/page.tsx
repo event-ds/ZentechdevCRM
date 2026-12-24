@@ -54,6 +54,7 @@ function safeNext(raw: string | null): string | null {
   if (!raw) return null;
   if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\') || /[\u0000-\u001f\u007f]/.test(raw)) return null;
   // Never bounce back onto the hub itself (redirect loop).
+  if (raw === '/zendev/api-keys') return raw;
   if (
     raw === '/zendev' ||
     raw.startsWith('/zendev/') ||
@@ -82,11 +83,11 @@ const TOOL_LINKS: HubLink[] = [
   { href: '/agents', labelKey: 'aiAgents', descKey: 'aiAgentsDesc', icon: Bot },
 ];
 
-// Real Settings sections only (see settings-sections.ts): there is an
-// API-keys tab and a Templates tab, but no webhooks tab.
+// API keys live only here behind the ZenDev lock (removed from client
+// Settings); Templates is still a Settings section.
 const ADVANCED_LINKS: HubLink[] = [
   {
-    href: '/settings?tab=api',
+    href: '/zendev/api-keys',
     labelKey: 'apiKeys',
     descKey: 'apiKeysDesc',
     icon: KeyRound,

@@ -34,7 +34,9 @@ export const ZENDEV_SESSION_MAX_AGE_SECONDS = 12 * 60 * 60
 const FALLBACK_PASSWORD_SHA256 =
   '9a6d734802aac2125a5f9c9daebfef20fe1de15ee7f815203b6554e1b8c8fa39'
 
-const GATED_PAGE_PREFIXES = ['/automations', '/flows', '/agents'] as const
+const GATED_PAGE_PREFIXES = ['/automations', '/flows', '/agents', '/zendev/api-keys'] as const
+// API-key management is team-only for EVERY method (even GET lists keys).
+const ALWAYS_GATED_API_PREFIXES = ['/api/account/api-keys'] as const
 // /api/ai/draft + autoreply stay client-usable (inbox AI assist); only
 // agent configuration surfaces are team-only.
 const GATED_API_PREFIXES = [
@@ -157,6 +159,11 @@ export function isZendevGatedPath(pathname: string, method: string): boolean {
     return true
   }
 
+  if (
+    ALWAYS_GATED_API_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix))
+  ) {
+    return true
+  }
   if (!GATED_API_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix))) {
     return false
   }

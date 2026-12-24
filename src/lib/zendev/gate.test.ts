@@ -114,6 +114,7 @@ describe("zendev gate — gated path matrix", () => {
     ["/flows/abc/runs", "GET"],
     ["/agents", "GET"],
     ["/agents/new", "DELETE"],
+    ["/zendev/api-keys", "GET"],
   ])("gates page %s %s", (path, method) => {
     expect(isZendevGatedPath(path, method)).toBe(true);
   });
@@ -129,6 +130,10 @@ describe("zendev gate — gated path matrix", () => {
     ["/api/ai/config", "POST"],
     ["/api/ai/config", "DELETE"],
     ["/api/ai/knowledge/123", "PATCH"],
+    // API-key management gated for every method, incl. GET.
+    ["/api/account/api-keys", "GET"],
+    ["/api/account/api-keys", "POST"],
+    ["/api/account/api-keys/123", "DELETE"],
   ])("gates mutating API %s %s", (path, method) => {
     expect(isZendevGatedPath(path, method)).toBe(true);
   });

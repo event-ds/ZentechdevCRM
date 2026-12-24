@@ -2,7 +2,6 @@ import {
   Coins,
   FileText,
   Inbox,
-  KeyRound,
   LayoutGrid,
   Palette,
   PlugZap,
@@ -34,7 +33,6 @@ export const SETTINGS_SECTIONS = [
   'fields',
   'deals',
   'members',
-  'api',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
@@ -61,7 +59,6 @@ export const SECTION_META: Record<SettingsSection, SectionMeta> = {
   fields: { id: 'fields', label: 'Fields & tags', icon: Tags, group: 'workspace' },
   deals: { id: 'deals', label: 'Deals & currency', icon: Coins, group: 'workspace' },
   members: { id: 'members', label: 'Team members', icon: UsersRound, group: 'workspace' },
-  api: { id: 'api', label: 'API keys', icon: KeyRound, group: 'workspace' },
 };
 
 export const RAIL_GROUPS: { label: string | null; group: SectionMeta['group'] }[] = [
@@ -81,6 +78,8 @@ function isSection(value: string | null): value is SettingsSection {
  * Overview landing.
  */
 export function resolveSection(raw: string | null): SettingsSection {
+  // API keys moved behind the ZenDev lock (/zendev/api-keys) — legacy
+  // ?tab=api deep links intentionally fall through to Overview.
   if (raw === 'tags' || raw === 'custom-fields') return 'fields';
   if (isSection(raw)) return raw;
   return DEFAULT_SECTION;
