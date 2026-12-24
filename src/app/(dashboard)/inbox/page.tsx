@@ -24,6 +24,24 @@ import {
   mergeFetchedPage,
   prependOlderMessages,
 } from "@/lib/inbox/optimistic-messages";
+import { useAuth } from "@/hooks/use-auth";
+import { getCached, setCached } from "@/lib/client-cache";
+
+// Stale-while-revalidate for the conversation list: switching back
+// to the inbox paints the cached list instantly while
+// ConversationList's own fetch refreshes it in the background.
+// Keys are account-scoped so a different account signing in within
+// the same tab never sees this data. Only the most recent
+// CACHE_LIMIT conversations are kept in the cache (the fresh fetch
+// restores the full list); rendering is capped at PAGE_SIZE rows
+// with a "load more" step instead of mounting every row at once.
+const INBOX_CACHE_TTL_MS = 5 * 60_000;
+const CONVERSATION_PAGE_SIZE = 50;
+const CONVERSATION_CACHE_LIMIT = 100;
+const conversationsCacheKey = (accountId: string) =>
+  `inbox:conversations:${accountId}`;
+const whatsappCacheKey = (accountId: string) =>
+  `inbox:whatsapp-connected:${accountId}`;
 
 // Remembers the agent's show/hide choice for the desktop contact panel
 // across reloads and sessions (device-scoped, like the theme prefs).
@@ -55,14 +73,74 @@ function InboxPageInner() {
    * automatically instead of showing the empty center panel.
    */
   const deepLinkConvId = searchParams.get("c");
+  const { accountId } = useAuth();
 
-  const [conversations, setConversations] = useState<Conversation[]>([]);
+  // Seed from the client cache so navigating back paints instantly
+  // (soft navigation only — the cache is empty on a hard load, and
+  // accountId is already resolved in the shell by then).
+  // ConversationList still refetches on mount and replaces this via
+  // onConversationsLoaded, so the cached copy is only ever a
+  // first paint, never the source of truth.
+  const [conversations, setConversations] = useState<Conversation[]>(() => {
+    if (!accountId) return [];
+    const cached =
+      getCached<Conversation[]>(
+        conversationsCacheKey(accountId),
+        INBOX_CACHE_TTL_MS
+      )?.data ?? [];
+    // Mirror the deep-link unread reset handleConversationsLoaded
+    // performs, so the badge doesn't flash back on for the thread
+    // being opened.
+    return deepLinkConvId
+      ? cached.map((c) =>
+          c.id === deepLinkConvId && c.unread_count > 0
+            ? { ...c, unread_count: 0 }
+            : c
+        )
+      : cached;
+  });
+  // Whether ConversationList's background fetch has landed at least
+  // once this mount. Until then, if we seeded from cache, a cached
+  // preview stands in for the list (whose internal loading spinner
+  // would otherwise hide the cached rows); see the render below.
+  const [freshListLoaded, setFreshListLoaded] = useState(false);
+  // Safety net for the cached preview below: if the background
+  // fetch errors or hangs, onConversationsLoaded never fires, so
+  // drop the preview after a few seconds and reveal the real list
+  // (with its search / new-conversation controls) either way.
+  const [previewTimedOut, setPreviewTimedOut] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setPreviewTimedOut(true), 10_000);
+    return () => window.clearTimeout(id);
+  }, []);
+  // How many conversation rows are rendered at once; "load more"
+  // grows this in PAGE_SIZE steps. The full list stays in state so
+  // realtime patches, deep links and selection keep working on
+  // rows beyond the rendered window.
+  const [visibleCount, setVisibleCount] = useState(CONVERSATION_PAGE_SIZE);
   const [activeConversation, setActiveConversation] =
-    useState<Conversation | null>(null);
-  const [activeContact, setActiveContact] = useState<Contact | null>(null);
+    useState<Conversation | null>(() => {
+      // Instant deep-link open from cache; the fresh-list handler
+      // sees this conversation already active and leaves it (and
+      // its loading messages) alone.
+      if (!accountId || !deepLinkConvId) return null;
+      const cached =
+        getCached<Conversation[]>(
+          conversationsCacheKey(accountId),
+          INBOX_CACHE_TTL_MS
+        )?.data ?? [];
+      return cached.find((c) => c.id === deepLinkConvId) ?? null;
+    });
+  const [activeContact, setActiveContact] = useState<Contact | null>(
+    () => activeConversation?.contact ?? null
+  );
   const [messages, setMessages] = useState<Message[]>([]);
   const [whatsappConnected, setWhatsappConnected] = useState<boolean | null>(
-    null
+    () =>
+      accountId
+        ? (getCached<boolean>(whatsappCacheKey(accountId), INBOX_CACHE_TTL_MS)
+            ?.data ?? null)
+        : null
   );
   /**
    * Bumped whenever we want children (ConversationList, MessageThread)
@@ -149,6 +227,26 @@ function InboxPageInner() {
     for (const c of conversations) next.add(c.id);
     knownConvIdsRef.current = next;
   }, [conversations]);
+
+  // Write-through cache: every list change (fresh fetch, realtime
+  // patch, optimistic unread reset) refreshes the cached copy the
+  // next visit paints from. The empty-list guard stops the initial
+  // pre-fetch state from clobbering a good cache before the fresh
+  // fetch lands; once it has landed, an empty list is real and is
+  // cached as such.
+  useEffect(() => {
+    if (!accountId) return;
+    if (conversations.length === 0 && !freshListLoaded) return;
+    setCached(
+      conversationsCacheKey(accountId),
+      conversations.slice(0, CONVERSATION_CACHE_LIMIT)
+    );
+  }, [accountId, conversations, freshListLoaded]);
+
+  useEffect(() => {
+    if (!accountId || whatsappConnected === null) return;
+    setCached(whatsappCacheKey(accountId), whatsappConnected);
+  }, [accountId, whatsappConnected]);
 
   // Pull the conversation row with its `contact` joined and merge it
   // into state. Needed because Supabase Realtime payloads only carry the
@@ -425,6 +523,7 @@ function InboxPageInner() {
   const handleConversationsLoaded = useCallback(
     (loaded: Conversation[]) => {
       setConversations(loaded);
+      setFreshListLoaded(true);
       // Resolve a pending deep-link here rather than in an effect — this
       // is an event handler, so the setState calls below are allowed by
       // react-hooks/set-state-in-effect. Runs once per ?c=<id> URL value
@@ -448,6 +547,12 @@ function InboxPageInner() {
         if (activeConversation?.id === deepLinkConvId) return;
         const match = loaded.find((c) => c.id === deepLinkConvId);
         if (match) {
+          // Make sure the deep-linked row is inside the rendered
+          // window even if it sits beyond the first page.
+          const matchIndex = loaded.indexOf(match);
+          setVisibleCount((n) =>
+            matchIndex >= n ? matchIndex + 1 : n
+          );
           setActiveConversation(match);
           setActiveContact(match.contact ?? null);
           setMessages([]);
@@ -641,19 +746,73 @@ function InboxPageInner() {
             thread can occupy the full width. Always visible on lg+. */}
         <div
           className={cn(
-            "flex h-full min-w-0 flex-1 lg:flex-none",
+            "flex h-full min-w-0 flex-1 flex-col lg:flex-none",
             hasActiveConv ? "hidden lg:flex" : "flex",
           )}
         >
-          <ConversationList
-            activeConversationId={activeConversation?.id ?? null}
-            onSelect={handleSelectConversation}
-            conversations={conversations}
-            onConversationsLoaded={handleConversationsLoaded}
-            resyncToken={resyncToken}
-            initialFilter={parseInboxFilter(searchParams.get("filter"))}
-            onNewConversation={handleOpenNewConversation}
-          />
+          <div className="relative min-h-0 flex-1">
+            <ConversationList
+              activeConversationId={activeConversation?.id ?? null}
+              onSelect={handleSelectConversation}
+              conversations={conversations.slice(0, visibleCount)}
+              onConversationsLoaded={handleConversationsLoaded}
+              resyncToken={resyncToken}
+              initialFilter={parseInboxFilter(searchParams.get("filter"))}
+              onNewConversation={handleOpenNewConversation}
+            />
+            {/* Cached preview: ConversationList shows its own loading
+                spinner until its mount fetch lands, which would hide
+                the cached rows we seeded. Until that first fresh
+                load arrives, overlay the cached list (clickable, so
+                a thread can open immediately) and let the real list
+                take over underneath. Never shown on a cold load
+                (no cache) or after the fresh load. */}
+            {!freshListLoaded &&
+              !previewTimedOut &&
+              conversations.length > 0 && (
+              <div className="absolute inset-0 flex h-full w-full flex-col overflow-y-auto border-r border-border bg-card max-md:border-r-0 max-md:bg-background lg:w-80">
+                {conversations.slice(0, visibleCount).map((conv) => (
+                  <button
+                    key={conv.id}
+                    type="button"
+                    onClick={() => handleSelectConversation(conv)}
+                    className={cn(
+                      "flex w-full items-center gap-3 border-b border-border/50 px-4 py-3 text-left hover:bg-muted/60",
+                      conv.id === activeConversation?.id && "bg-muted"
+                    )}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-foreground">
+                        {conv.contact?.name || conv.contact?.phone || "—"}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {conv.last_message_text ?? ""}
+                      </span>
+                    </span>
+                    {conv.unread_count > 0 && (
+                      <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
+                        {conv.unread_count}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {conversations.length > visibleCount && (
+            <button
+              type="button"
+              onClick={() =>
+                setVisibleCount((n) => n + CONVERSATION_PAGE_SIZE)
+              }
+              className="shrink-0 border-r border-border bg-card px-4 py-2.5 text-center text-xs font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground max-md:border-r-0 lg:w-80"
+            >
+              {/* No i18n key exists yet for this label (messages/*.json
+                  is outside this change); add one when next editing
+                  the locale files. */}
+              Load more ({conversations.length - visibleCount} more)
+            </button>
+          )}
         </div>
 
         {/* Center panel: Message thread.

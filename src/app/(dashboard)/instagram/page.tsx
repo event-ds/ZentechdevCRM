@@ -121,20 +121,36 @@ export default async function InstagramPage({
 }: {
   searchParams: Promise<{ ig?: string; tab?: string; c?: string }>;
 }) {
-  const t = await getTranslations("Instagram");
-  const tSidebar = await getTranslations("Sidebar");
-  const { ig, tab: tabParam, c } = await searchParams;
+  // Independent of each other — one round-trip instead of five awaits.
+  const [t, tSidebar, { ig, tab: tabParam, c }, ctx, headerList] =
+    await Promise.all([
+      getTranslations("Instagram"),
+      getTranslations("Sidebar"),
+      searchParams,
+      getCurrentAccount(),
+      headers(),
+    ]);
   const tab: Tab =
     tabParam === "rules" || tabParam === "log" ? tabParam : "inbox";
-  const ctx = await getCurrentAccount();
-  const headerList = await headers();
   const host =
     headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "";
   const proto = headerList.get("x-forwarded-proto") ?? "https";
   const origin = host ? `${proto}://${host}` : "";
 
+  // An explicitly selected thread (?c=) is known before the list
+  // loads, so fetch its messages in the same round-trip. Scoped by
+  // accountId from the session, so an unknown/foreign id returns [].
+  // loadMessages never throws on query errors; the catch only guards
+  // the not-awaited paths below against unhandled rejections.
+  const selectedMessages =
+    tab === "inbox" && c
+      ? loadMessages(ctx.accountId, c).catch(() => [])
+      : null;
   const { connection, issue, conversations, rules, events } =
-    await loadInstagramPageData(ctx.accountId);
+    await loadInstagramPageData(ctx.accountId, {
+      tab,
+      selectedConversationId: c ?? null,
+    });
   const connected = Boolean(connection);
   const setup = instagramSetupStatus();
   const migrationDone = issue !== "table";
@@ -170,8 +186,13 @@ export default async function InstagramPage({
   // (?c=). Desktop keeps auto-selecting the first conversation.
   const explicitSelection = matched !== null;
   const mobileThread = tab === "inbox" && explicitSelection;
+  // Messages only render on the inbox tab; rules/log skip the query.
   const messages =
-    connected && selected ? await loadMessages(ctx.accountId, selected.id) : [];
+    tab !== "inbox" || !connected || !selected
+      ? []
+      : selectedMessages && selected.id === c
+        ? await selectedMessages
+        : await loadMessages(ctx.accountId, selected.id);
 
   const statusMessage =
     ig === "connected"

@@ -78,6 +78,19 @@ const nextConfig: NextConfig = {
   // Harmless outside Docker: `next start` keeps working as before.
   output: "standalone",
   experimental: {
+    // Client router cache: keep visited dynamic pages (Instagram /
+    // Meta Ads server pages, tab back-switches) reusable for 30s so
+    // switching between the main tabs is instant instead of a fresh
+    // server roundtrip every time (Next 15+ default is 0 = no cache).
+    // Trade-off: server-rendered data can be up to 30s stale on a
+    // back-switch; the client pages refetch/realtime-update on
+    // mount anyway. `static` covers router.prefetch payloads (the
+    // nav's idle/intent warming in nav-items.ts) and loading
+    // boundaries — 300s is Next's default, pinned explicitly.
+    staleTimes: {
+      dynamic: 30,
+      static: 300,
+    },
     optimizePackageImports: ["recharts", "lucide-react", "date-fns"],
     turbopackPluginRuntimeStrategy: "workerThreads",
     cpus: 4,

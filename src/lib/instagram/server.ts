@@ -253,8 +253,79 @@ export interface InstagramPageData {
   events: IgCommentEvent[];
 }
 
+export type InstagramPageTab = "inbox" | "rules" | "log";
+
+// Page-size caps: the inbox renders the whole list/thread client-side,
+// so fetch only what a phone screen can plausibly scroll through.
+const CONVERSATION_LIMIT = 50;
+const RULE_LIMIT = 200;
+const EVENT_LIMIT = 50;
+
+// Contact fields ride along via the ig_contact_id FK embed instead of
+// a second sequential ig_contacts round-trip after the list loads.
+// Single literal: Supabase's select-string type parser rejects
+// concatenated column lists.
+const CONVERSATION_COLUMNS =
+  "id, last_message_at, last_message_preview, unread_count, ig_contacts(id, igsid, username, name, window_expires_at)";
+
+interface ConversationJoinedRow {
+  id: string;
+  last_message_at: string | null;
+  last_message_preview: string | null;
+  unread_count: number;
+  ig_contacts:
+    | {
+        id: string;
+        igsid: string;
+        username: string | null;
+        name: string | null;
+        window_expires_at: string | null;
+      }
+    | {
+        id: string;
+        igsid: string;
+        username: string | null;
+        name: string | null;
+        window_expires_at: string | null;
+      }[]
+    | null;
+}
+
+function toConversationSummary(
+  row: ConversationJoinedRow
+): IgConversationSummary | null {
+  const contact = Array.isArray(row.ig_contacts)
+    ? row.ig_contacts[0]
+    : row.ig_contacts;
+  if (!contact) return null;
+  return {
+    id: row.id,
+    contactId: contact.id,
+    igsid: contact.igsid,
+    username: contact.username,
+    name: contact.name,
+    lastMessageAt: row.last_message_at,
+    lastMessagePreview: row.last_message_preview,
+    unreadCount: row.unread_count,
+    windowExpiresAt: contact.window_expires_at,
+  };
+}
+
+/**
+ * Page data, scoped to the visible tab: the connection row always
+ * loads (header badge + setup checklist), but conversations, rules
+ * and log events only load for their own tab. Omitting `tab` keeps
+ * the old load-everything behaviour for API callers that pick the
+ * fields they need. All queries run in one parallel round-trip;
+ * the only possible follow-up is fetching a selected conversation
+ * that fell outside the newest CONVERSATION_LIMIT.
+ */
 export async function loadInstagramPageData(
-  accountId: string
+  accountId: string,
+  options?: {
+    tab?: InstagramPageTab;
+    selectedConversationId?: string | null;
+  }
 ): Promise<InstagramPageData> {
   const empty: InstagramPageData = {
     connection: null,
@@ -263,6 +334,7 @@ export async function loadInstagramPageData(
     rules: [],
     events: [],
   };
+  const tab = options?.tab;
   const db = admin();
   const [connRes, convRes, rulesRes, eventsRes] = await Promise.all([
     db
@@ -270,31 +342,36 @@ export async function loadInstagramPageData(
       .select(CONNECTION_COLUMNS)
       .eq("account_id", accountId)
       .maybeSingle(),
-    db
-      .from("ig_conversations")
-      .select(
-        "id, ig_contact_id, last_message_at, last_message_preview, unread_count"
-      )
-      .eq("account_id", accountId)
-      .order("last_message_at", { ascending: false, nullsFirst: false })
-      .limit(100),
-    db
-      .from("ig_comment_rules")
-      .select(RULE_COLUMNS)
-      .eq("account_id", accountId)
-      .order("created_at", { ascending: true }),
-    db
-      .from("ig_comment_events")
-      .select(
-        "id, rule_id, comment_id, media_id, commenter_username, comment_text, status, error, created_at"
-      )
-      .eq("account_id", accountId)
-      .order("created_at", { ascending: false })
-      .limit(50),
+    !tab || tab === "inbox"
+      ? db
+          .from("ig_conversations")
+          .select(CONVERSATION_COLUMNS)
+          .eq("account_id", accountId)
+          .order("last_message_at", { ascending: false, nullsFirst: false })
+          .limit(CONVERSATION_LIMIT)
+      : null,
+    !tab || tab === "rules"
+      ? db
+          .from("ig_comment_rules")
+          .select(RULE_COLUMNS)
+          .eq("account_id", accountId)
+          .order("created_at", { ascending: true })
+          .limit(RULE_LIMIT)
+      : null,
+    !tab || tab === "log"
+      ? db
+          .from("ig_comment_events")
+          .select(
+            "id, rule_id, comment_id, media_id, commenter_username, comment_text, status, error, created_at"
+          )
+          .eq("account_id", accountId)
+          .order("created_at", { ascending: false })
+          .limit(EVENT_LIMIT)
+      : null,
   ]);
 
   const firstError =
-    connRes.error ?? convRes.error ?? rulesRes.error ?? eventsRes.error;
+    connRes.error ?? convRes?.error ?? rulesRes?.error ?? eventsRes?.error;
   if (firstError) {
     if (isMissingTable(firstError)) return { ...empty, issue: "table" };
     console.error(
@@ -304,48 +381,29 @@ export async function loadInstagramPageData(
     return empty;
   }
 
-  const conversations: IgConversationSummary[] = [];
-  const convRows = (convRes.data ?? []) as {
-    id: string;
-    ig_contact_id: string;
-    last_message_at: string | null;
-    last_message_preview: string | null;
-    unread_count: number;
-  }[];
-  if (convRows.length > 0) {
-    const { data: contacts } = await db
-      .from("ig_contacts")
-      .select("id, igsid, username, name, window_expires_at")
-      .in(
-        "id",
-        convRows.map((c) => c.ig_contact_id)
-      );
-    const byId = new Map(
-      (
-        (contacts ?? []) as {
-          id: string;
-          igsid: string;
-          username: string | null;
-          name: string | null;
-          window_expires_at: string | null;
-        }[]
-      ).map((c) => [c.id, c])
-    );
-    for (const conv of convRows) {
-      const contact = byId.get(conv.ig_contact_id);
-      if (!contact) continue;
-      conversations.push({
-        id: conv.id,
-        contactId: contact.id,
-        igsid: contact.igsid,
-        username: contact.username,
-        name: contact.name,
-        lastMessageAt: conv.last_message_at,
-        lastMessagePreview: conv.last_message_preview,
-        unreadCount: conv.unread_count,
-        windowExpiresAt: contact.window_expires_at,
-      });
-    }
+  const conversations = ((convRes?.data ?? []) as ConversationJoinedRow[])
+    .map(toConversationSummary)
+    .filter((c): c is IgConversationSummary => c !== null);
+
+  // A deep-linked (?c=) thread older than the list cap must still
+  // open instead of silently falling back to the newest thread.
+  const selectedId = options?.selectedConversationId;
+  if (
+    tab === "inbox" &&
+    selectedId &&
+    !conversations.some((c) => c.id === selectedId)
+  ) {
+    const { data } = await db
+      .from("ig_conversations")
+      .select(CONVERSATION_COLUMNS)
+      .eq("account_id", accountId)
+      .eq("id", selectedId)
+      .maybeSingle();
+    const selected = data
+      ? toConversationSummary(data as ConversationJoinedRow)
+      : null;
+    // Older than every listed thread, so appending keeps recency order.
+    if (selected) conversations.push(selected);
   }
 
   return {
@@ -359,9 +417,9 @@ export async function loadInstagramPageData(
       : null,
     issue: instagramCredentials() ? null : "env",
     conversations,
-    rules: ((rulesRes.data ?? []) as RuleRow[]).map(toRule),
+    rules: ((rulesRes?.data ?? []) as RuleRow[]).map(toRule),
     events: (
-      (eventsRes.data ?? []) as {
+      (eventsRes?.data ?? []) as {
         id: string;
         rule_id: string | null;
         comment_id: string;
@@ -397,10 +455,10 @@ export async function loadMessages(
     )
     .eq("account_id", accountId)
     .eq("conversation_id", conversationId)
-    // Newest 200, reversed below — ascending+limit would freeze
-    // long threads at their first 200 messages forever.
+    // Newest 100, reversed below — ascending+limit would freeze
+    // long threads at their first 100 messages forever.
     .order("created_at", { ascending: false })
-    .limit(200);
+    .limit(100);
   if (error) {
     if (!isMissingTable(error)) {
       console.error(

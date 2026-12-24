@@ -20,6 +20,7 @@ import { brand } from "@/lib/brand.config";
 import {
   isNavActive,
   navGroups,
+  useSmartNavPrefetch,
   type NavItem,
 } from "@/components/layout/nav-items";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -85,6 +86,7 @@ export function Sidebar({
 }: SidebarProps) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
+  const { intentHandlers } = useSmartNavPrefetch(pathname);
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
   // Only surface the account-name strip when it actually carries
   // information. A solo user's personal account is named after them
@@ -112,6 +114,7 @@ export function Sidebar({
       <li key={item.href}>
         <Link
           prefetch={item.prefetch}
+          {...intentHandlers(item.href)}
           href={item.href}
           aria-current={isActive ? "page" : undefined}
           className={cn(
@@ -178,6 +181,8 @@ export function Sidebar({
       {/* Logo row */}
       <div className="border-sidebar-border flex h-16 shrink-0 items-center gap-2.5 border-b px-4">
         <Link
+          prefetch={false}
+          {...intentHandlers("/dashboard")}
           href="/dashboard"
           className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B08D57]"
         >
@@ -264,6 +269,8 @@ export function Sidebar({
             <DropdownMenuItem
               render={
                 <Link
+                  prefetch={false}
+                  {...intentHandlers("/settings")}
                   href="/settings?tab=profile"
                   className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
                 />
@@ -275,6 +282,8 @@ export function Sidebar({
             <DropdownMenuItem
               render={
                 <Link
+                  prefetch={false}
+                  {...intentHandlers("/settings")}
                   href="/settings?tab=whatsapp"
                   className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
                 />

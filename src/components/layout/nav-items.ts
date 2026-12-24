@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   Bell,
   Camera,
@@ -51,27 +55,34 @@ export interface NavItem {
    * Purely informational — doesn't affect routing or access.
    */
   beta?: boolean;
-  /** false = do not prefetch heavy route JS until hover/tap. */
+  /**
+   * Always false: <Link> viewport prefetch is disabled for every nav
+   * row so mounting the shell never downloads several heavy route
+   * bundles at once (sidebar + mobile nav are both mounted, one
+   * CSS-hidden). Warming is controlled instead by
+   * useSmartNavPrefetch below — intent (hover/focus/touchstart) for
+   * every row, plus idle-staggered prefetch for the main tabs.
+   */
   prefetch?: boolean;
 }
 
 export const navItems: NavItem[] = [
   // Main group — channels + day-to-day, in locked order.
   {
-    href: "/dashboard",
+    href: "/dashboard", prefetch: false,
     labelKey: "dashboard",
     icon: LayoutDashboard,
     group: "main",
   },
   {
-    href: "/inbox",
+    href: "/inbox", prefetch: false,
     labelKey: "whatsappInbox",
     mobileLabelKey: "whatsapp",
     icon: MessageSquare,
     group: "main",
   },
   {
-    href: "/notifications",
+    href: "/notifications", prefetch: false,
     labelKey: "notifications",
     icon: Bell,
     group: "main",
@@ -151,4 +162,131 @@ export function isNavActive(pathname: string, href: string): boolean {
   // Exact section root or a nested path under it. (Query/tab
   // sub-routes like /settings?tab=profile keep pathname "/settings".)
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * Smart navigation prefetch (speed shell).
+ *
+ * Why manual: the five main tabs are heavy (inbox thread UI,
+ * dashboard charts, Instagram/Meta server pages). Default <Link>
+ * viewport prefetch would pull several of them at shell mount,
+ * competing with the current page; prefetch={false} alone made
+ * instagram/ads cold on every first tap. Instead:
+ *
+ *  1. Intent — hover / keyboard focus / touchstart on any nav row
+ *     prefetches that route immediately (touchstart fires ~100ms
+ *     before click, enough to start the chunk + RSC fetch).
+ *  2. Idle — after each navigation settles, the main tabs (minus
+ *     the current one) are prefetched one at a time during idle
+ *     slots, most-likely-next first, heavy instagram/ads last, so
+ *     tab switches are warm without flooding the network. Skipped
+ *     entirely on Save-Data / 2G connections; intent still works.
+ *
+ * router.prefetch payloads are cached for staleTimes.static (see
+ * next.config.ts, 300s); the dedupe map timestamps each warm-up and
+ * lets it expire after 4 minutes so a later idle pass / hover
+ * re-warms before the cached payload goes stale. (The documented
+ * onInvalidate callback needs a `kind` whose enum Next 16.4 does
+ * not export publicly, so expiry is tracked here instead.) The map
+ * is module-level because sidebar and mobile nav are both mounted
+ * (one CSS-hidden) and must not double-prefetch.
+ */
+const PREFETCH_TTL_MS = 4 * 60 * 1000;
+const prefetchedAt = new Map<string, number>();
+
+type NavRouter = ReturnType<typeof useRouter>;
+
+function isWarm(href: string): boolean {
+  const at = prefetchedAt.get(href);
+  return at !== undefined && Date.now() - at < PREFETCH_TTL_MS;
+}
+
+function prefetchNavHref(router: NavRouter, href: string): void {
+  if (isWarm(href)) return;
+  prefetchedAt.set(href, Date.now());
+  router.prefetch(href);
+}
+
+/** Main tabs in idle-warm order: day-to-day first, heavy last. */
+const IDLE_PREFETCH_ORDER = [
+  "/inbox",
+  "/dashboard",
+  "/notifications",
+  "/instagram",
+  "/ads",
+];
+
+function idlePrefetchAllowed(): boolean {
+  const connection = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
+  if (!connection) return true;
+  if (connection.saveData) return false;
+  return connection.effectiveType !== "2g" && connection.effectiveType !== "slow-2g";
+}
+
+export function useSmartNavPrefetch(pathname: string): {
+  /** Spread onto a nav <Link> to prefetch on hover/focus/touch. */
+  intentHandlers: (href: string) => {
+    onMouseEnter: () => void;
+    onFocus: () => void;
+    onTouchStart: () => void;
+  };
+  /** Imperative warm-up (e.g. mobile "More" button -> /ads). */
+  prefetchHref: (href: string) => void;
+} {
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!idlePrefetchAllowed()) return;
+    const queue = IDLE_PREFETCH_ORDER.filter(
+      (href) => !isNavActive(pathname, href) && !isWarm(href)
+    );
+    if (queue.length === 0) return;
+
+    let cancelled = false;
+    let idleId: number | undefined;
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+
+    const scheduleNext = (delayMs: number) => {
+      if (cancelled || queue.length === 0) return;
+      const run = () => {
+        if (cancelled || document.hidden) return;
+        const href = queue.shift();
+        if (href) prefetchNavHref(router, href);
+        // One route per idle slot, brief gap so each chunk/RSC
+        // fetch gets the network to itself.
+        scheduleNext(400);
+      };
+      // Minimum delay first (let the current page settle), then wait
+      // for an idle slot, bounded so warming still happens on a
+      // busy main thread.
+      timerId = setTimeout(() => {
+        if (typeof window.requestIdleCallback === "function") {
+          idleId = window.requestIdleCallback(run, { timeout: 2000 });
+        } else {
+          run();
+        }
+      }, delayMs);
+    };
+
+    // Let the current page finish its own data/chunk work first.
+    scheduleNext(1200);
+
+    return () => {
+      cancelled = true;
+      if (idleId !== undefined) window.cancelIdleCallback?.(idleId);
+      if (timerId !== undefined) clearTimeout(timerId);
+    };
+  }, [pathname, router]);
+
+  return {
+    intentHandlers: (href: string) => {
+      const warm = () => prefetchNavHref(router, href);
+      return { onMouseEnter: warm, onFocus: warm, onTouchStart: warm };
+    },
+    prefetchHref: (href: string) => prefetchNavHref(router, href),
+  };
 }

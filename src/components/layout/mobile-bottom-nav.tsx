@@ -20,6 +20,7 @@ import {
   isNavActive,
   mobileMoreItems,
   mobilePrimaryItems,
+  useSmartNavPrefetch,
 } from "@/components/layout/nav-items";
 
 interface MobileBottomNavProps {
@@ -52,6 +53,7 @@ export function MobileBottomNav({
 }: MobileBottomNavProps) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
+  const { intentHandlers, prefetchHref } = useSmartNavPrefetch(pathname);
   const { signOut } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -90,6 +92,7 @@ export function MobileBottomNav({
               <li key={item.href} className="min-w-0">
                 <Link
                   prefetch={item.prefetch}
+                  {...intentHandlers(item.href)}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
@@ -146,6 +149,8 @@ export function MobileBottomNav({
           <li className="min-w-0">
             <button
               type="button"
+              onMouseEnter={() => prefetchHref("/ads")}
+              onTouchStart={() => prefetchHref("/ads")}
               onClick={() => setMoreOpen(true)}
               aria-haspopup="dialog"
               aria-expanded={moreOpen}
@@ -219,6 +224,7 @@ export function MobileBottomNav({
                 >
                   <Link
                     prefetch={item.prefetch}
+                    {...intentHandlers(item.href)}
                     href={item.href}
                     onClick={() => setMoreOpen(false)}
                     aria-current={isActive ? "page" : undefined}
@@ -267,6 +273,8 @@ export function MobileBottomNav({
 
           <div className="border-border mt-3 grid grid-cols-2 gap-2 border-t pt-3">
             <Link
+              prefetch={false}
+              {...intentHandlers("/settings")}
               href="/settings?tab=profile"
               onClick={() => setMoreOpen(false)}
               className="text-foreground active:bg-muted focus-visible:outline-ring flex min-h-12 items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"

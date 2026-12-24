@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -33,38 +33,87 @@ export default function NotificationsPage() {
   const [actorNames, setActorNames] = useState<Record<string, string>>({});
   const [contactNames, setContactNames] = useState<Record<string, string>>({});
   const [markingAll, setMarkingAll] = useState(false);
+  // Mirrors of the name maps so realtime inserts can skip resolving
+  // names that are already known without stale-closure checks.
+  const actorNamesRef = useRef<Record<string, string>>({});
+  const contactNamesRef = useRef<Record<string, string>>({});
+
+  // The database stores English notification copy. Resolve the structured
+  // references so the UI can translate it while preserving people's names.
+  // Only ids not already resolved are fetched, so a realtime insert
+  // costs at most two tiny lookups instead of a full list refetch.
+  const resolveNames = useCallback(
+    async (rows: Notification[]) => {
+      if (!accountId) return;
+      const actorIds = [
+        ...new Set(
+          rows.flatMap((row) =>
+            row.actor_user_id && !(row.actor_user_id in actorNamesRef.current)
+              ? [row.actor_user_id]
+              : [],
+          ),
+        ),
+      ];
+      const contactIds = [
+        ...new Set(
+          rows.flatMap((row) =>
+            row.contact_id && !(row.contact_id in contactNamesRef.current)
+              ? [row.contact_id]
+              : [],
+          ),
+        ),
+      ];
+      if (!actorIds.length && !contactIds.length) return;
+      const supabase = createClient();
+      const [actors, contacts] = await Promise.all([
+        actorIds.length
+          ? supabase.from("profiles").select("user_id, full_name").eq("account_id", accountId).in("user_id", actorIds)
+          : Promise.resolve({ data: [] }),
+        contactIds.length
+          ? supabase.from("contacts").select("id, name, phone").eq("account_id", accountId).in("id", contactIds)
+          : Promise.resolve({ data: [] }),
+      ]);
+      if (actors.data?.length) {
+        actorNamesRef.current = {
+          ...actorNamesRef.current,
+          ...Object.fromEntries(actors.data.map((row) => [row.user_id, row.full_name?.trim() || ""])),
+        };
+        setActorNames(actorNamesRef.current);
+      }
+      if (contacts.data?.length) {
+        contactNamesRef.current = {
+          ...contactNamesRef.current,
+          ...Object.fromEntries(contacts.data.map((row) => [row.id, row.name?.trim() || row.phone || ""])),
+        };
+        setContactNames(contactNamesRef.current);
+      }
+    },
+    [accountId],
+  );
 
   const load = useCallback(async () => {
     if (!accountId) return;
     const supabase = createClient();
     const { data, error: fetchErr } = await supabase
       .from("notifications")
-      .select("*")
+      .select(
+        "id, account_id, user_id, type, conversation_id, contact_id, actor_user_id, title, body, read_at, created_at",
+      )
       .eq("account_id", accountId)
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(50);
     if (fetchErr) {
       setError(fetchErr.message);
       return;
     }
     const rows = (data ?? []) as Notification[];
-    const actorIds = [...new Set(rows.flatMap((row) => row.actor_user_id ? [row.actor_user_id] : []))];
-    const contactIds = [...new Set(rows.flatMap((row) => row.contact_id ? [row.contact_id] : []))];
-    // The database stores English notification copy. Resolve the structured
-    // references so the UI can translate it while preserving people's names.
-    const [actors, contacts] = await Promise.all([
-      actorIds.length
-        ? supabase.from("profiles").select("user_id, full_name").eq("account_id", accountId).in("user_id", actorIds)
-        : Promise.resolve({ data: [] }),
-      contactIds.length
-        ? supabase.from("contacts").select("id, name, phone").eq("account_id", accountId).in("id", contactIds)
-        : Promise.resolve({ data: [] }),
-    ]);
-    setActorNames(Object.fromEntries((actors.data ?? []).map((row) => [row.user_id, row.full_name?.trim() || ""])));
-    setContactNames(Object.fromEntries((contacts.data ?? []).map((row) => [row.id, row.name?.trim() || row.phone || ""])));
+    // Explicit (re)load refreshes names; realtime inserts reuse them.
+    actorNamesRef.current = {};
+    contactNamesRef.current = {};
+    await resolveNames(rows);
     setError(null);
     setNotifications(rows);
-  }, [accountId]);
+  }, [accountId, resolveNames]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -92,9 +141,11 @@ export default function NotificationsPage() {
             setNotifications((prev) => {
               if (!prev) return [row];
               if (prev.some((n) => n.id === row.id)) return prev;
-              return [row, ...prev];
+              return [row, ...prev].slice(0, 50);
             });
-            void load();
+            // Row is already prepended — only resolve its actor/contact
+            // names if unknown, no full list refetch.
+            void resolveNames([row]);
           } else if (payload.eventType === "UPDATE") {
             const row = payload.new as Notification;
             setNotifications((prev) =>
@@ -114,7 +165,7 @@ export default function NotificationsPage() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [accountId, load]);
+  }, [accountId, resolveNames]);
 
   const markRead = useCallback(
     async (id: string) => {
