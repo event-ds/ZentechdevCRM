@@ -543,6 +543,30 @@ export const HELP_KNOWLEDGE: HelpEntry[] = [
     "Quick checks first: refresh/reopen the CRM, check your internet, and confirm the customer's number is correct with country code. If WhatsApp messages are not sending or arriving, or Instagram DMs stopped, that is usually a connection issue ZenTechDev must fix from the locked setup — describe exactly what you tapped and what you saw, and if this does not solve it, tap 'Not solved' below and the support team gets a ticket with your details.",
     "Pehle quick checks: CRM refresh/dobara kholo, internet check karo, aur customer ka number country code ke saath sahi hai ya nahi dekho. WhatsApp messages jaa/aa nahi rahe, ya Instagram DMs ruk gaye, to ye aam taur par connection issue hota hai jo ZenTechDev ko locked setup se fix karna padta hai — exact batao kya tap kiya aur kya dikha, aur isse solve na ho to neeche 'Not solved' tap karo, support team ko aapki details ke saath ticket mil jaayega."
   ),
+  e('login','Login & password',['login','log in','password','phone login','email login','otp login','forgot password','sign in','account banana','signup'],
+    'Log in with your email or phone number plus your password — no OTP is needed. New accounts sign up with name, email, phone and password, then confirm via the email link. Forgot the password? Use the reset link on the login page. If login still fails, check you are using the same email/phone you signed up with, then raise it here.',
+    'Email ya phone number + password se login karo — OTP ki zaroorat nahi. Naya account naam, email, phone aur password se banta hai, phir email link se confirm hota hai. Password bhool gaye? Login page par reset link use karo. Phir bhi login na ho to check karo wahi email/phone use kar rahe ho jisse signup kiya tha, phir yahin batao.'),
+  e('install-app','Install CRM as app',['install','app install','home screen','pwa','phone par app','download app','add to home'],
+    'Install the CRM like an app: on Android Chrome, open the CRM and tap Install / Add to Home screen; on iPhone Safari, tap Share → Add to Home Screen. It then opens full-screen with the ZenTechDev icon, like WhatsApp/Instagram. If an old icon shows a wrong splash, delete it and install again.',
+    'CRM ko app ki tarah install karo: Android Chrome mein CRM kholo aur Install / Add to Home screen tap karo; iPhone Safari mein Share → Add to Home Screen. Phir ye full-screen ZenTechDev icon ke saath khulta hai, WhatsApp/Instagram ki tarah. Purana icon galat splash dikhaye to use delete karke dobara install karo.'),
+  e('ai-assistant','AI assistant & handover',['ai assistant','auto reply','autoreply','ai reply','human handover','takeover','bot','agent reply','ai band'],
+    'The AI assistant replies instantly to new WhatsApp/Instagram enquiries, answers common questions, collects details and (Plan 2+) books calls. You can take over any chat manually at any time — your reply always wins, and the AI steps back. If the AI says something wrong or you want its script changed, tell support the exact wording — AI/agent setup lives in the locked ZenDev area and ZenTechDev updates it for you.',
+    'AI assistant nayi WhatsApp/Instagram enquiries ko turant reply karta hai, common sawaalon ke jawab deta hai, details leta hai aur (Plan 2+) calls book karta hai. Aap kabhi bhi chat manually takeover kar sakte ho — aapka reply hamesha final, AI peeche hat jaata hai. AI kuch galat bole ya script badalna ho to exact wording support ko batao — AI/agent setup locked ZenDev area mein hai, ZenTechDev aapke liye update karega.'),
+  e('website-leads','Website leads',['website lead','website form','enquiry form','site se lead','landing page'],
+    'Enquiries from your website form land directly in the CRM as contacts/leads and can flow into WhatsApp chat with the details already filled — the customer is never asked the same thing twice. New website leads also show on the Dashboard and in Notifications.',
+    'Website form ki enquiries seedha CRM mein contacts/leads ban kar aati hain aur details bhare hue WhatsApp chat mein ja sakti hain — customer se wahi baat dobara nahi poochhi jaati. Naye website leads Dashboard aur Notifications mein bhi dikhte hain.'),
+  e('team-roles','Team & roles',['team','role','owner','admin','agent role','viewer','staff access','employee add'],
+    'Team members are added from Settings with a role: owner/admin manage everything, agents work chats and leads, viewers only look. Give each staff member their own login — never share one password. To remove someone who left, delete their access from Settings immediately.',
+    'Team members Settings se role ke saath add hote hain: owner/admin sab manage karte hain, agents chats aur leads sambhalte hain, viewers sirf dekhte hain. Har staff ko apna login do — ek password share mat karo. Jo chala gaya, uska access Settings se turant hata do.'),
+  e('plan-switch','Change my plan',['plan change','plan switch','downgrade','plan badlo','plan upgrade karna'],
+    'Only ZenTechDev switches your account plan (Plan 1 ↔ 2 ↔ 3) from the locked developer area — clients cannot switch it themselves, so nobody can accidentally unlock or lose features. Tell us here which plan you want and the team will switch your account; features update immediately after.',
+    'Aapke account ka plan (Plan 1 ↔ 2 ↔ 3) sirf ZenTechDev locked developer area se switch karta hai — client khud switch nahi kar sakta, taaki galti se features unlock ya band na hon. Yahan bata do kaunsa plan chahiye, team account switch kar degi; features turant update ho jaayenge.'),
+  e('support-ticket','Support ticket',['support','ticket','help chahiye','complaint','problem report','team se baat'],
+    'I answer first. If my answer does not solve it, tap Not solved and I create a support ticket with your question for the ZenTechDev team — a human takes it from there. WhatsApp is only a fallback link on that card.',
+    'Main pehle jawab deta hoon. Jawab se solve na ho to Not solved tap karo, main aapke sawaal ke saath ZenTechDev team ke liye support ticket bana dunga — wahan se human sambhal lega. WhatsApp us card par sirf fallback link hai.'),
+  e('search-filter','Search & filters',['search','filter','dhoondo','find lead','unread filter'],
+    'Use search at the top of Inbox/Contacts to find a customer by name or number, and All/Unread chips in the inbox to see only chats waiting for a reply. Tags on contacts filter audiences for broadcasts and pipeline views.',
+    'Inbox/Contacts ke upar search se customer ko naam ya number se dhoondo, aur inbox ke All/Unread chips se sirf reply-waiting chats dekho. Contacts par tags broadcast audience aur pipeline views filter karte hain.'),
 ];
 
 const HINGLISH_MARKERS = [
@@ -651,6 +675,17 @@ const STOP = new Set([
   'ek',
 ]);
 
+function editDistance1(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
 function scoreEntry(
   entry: HelpEntry,
   question: string,
@@ -664,7 +699,8 @@ function scoreEntry(
     } else if (
       tokens.includes(kw) ||
       tokens.includes(`${kw}s`) ||
-      (kw.endsWith('s') && tokens.includes(kw.slice(0, -1)))
+      (kw.endsWith('s') && tokens.includes(kw.slice(0, -1))) ||
+      (kw.length >= 5 && tokens.some((t) => t.length >= 5 && editDistance1(t, kw)))
     ) {
       score += 2;
     }

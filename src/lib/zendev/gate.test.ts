@@ -131,6 +131,8 @@ describe("zendev gate — gated path matrix", () => {
     ["/api/ai/config", "DELETE"],
     ["/api/ai/knowledge/123", "PATCH"],
     // API-key management gated for every method, incl. GET.
+    ["/api/zendev/plan", "GET"],
+    ["/api/zendev/plan", "POST"],
     ["/api/account/api-keys", "GET"],
     ["/api/account/api-keys", "POST"],
     ["/api/account/api-keys/123", "DELETE"],

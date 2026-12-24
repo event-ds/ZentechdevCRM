@@ -45,6 +45,7 @@ const GATED_PAGE_PREFIXES = [
 // Instagram connect/disconnect is team-only (ZenTechDev sets it up
 // for clients); the OAuth callback stays ungated for Meta's redirect.
 const ALWAYS_GATED_API_PREFIXES = [
+  '/api/zendev/plan',
   '/api/account/api-keys',
   '/api/instagram/connect',
   '/api/instagram/disconnect',

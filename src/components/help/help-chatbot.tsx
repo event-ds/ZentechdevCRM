@@ -54,7 +54,6 @@ interface ChatMessage {
 
 const COPY = {
   en: {
-    title: 'Jerry · Muse Help',
     subtitle: 'Ask anything about your CRM',
     placeholder: 'Type your question…',
     solvedQ: 'Solved?',
@@ -69,10 +68,9 @@ const COPY = {
       'I could not create the ticket just now. Please use the WhatsApp fallback below so the team still gets your question.',
     whatsappFallback: 'WhatsApp fallback',
     greeting:
-      'Hi, I am Jerry, your Muse help assistant. Ask me how anything in the CRM works — WhatsApp, Instagram, booking, Studio OS — in English or Hinglish.',
+      'Hi! Ask me how anything in the CRM works — WhatsApp, Instagram, booking, Studio OS — in English or Hinglish.',
   },
   hinglish: {
-    title: 'Jerry · Muse Help',
     subtitle: 'CRM ke baare mein kuch bhi poochho',
     placeholder: 'Apna sawaal likho…',
     solvedQ: 'Solve ho gaya?',
@@ -88,7 +86,7 @@ const COPY = {
       'Abhi ticket nahi ban paaya. Neeche WhatsApp fallback use kar lo taaki team ko aapka sawaal phir bhi mil jaaye.',
     whatsappFallback: 'WhatsApp fallback',
     greeting:
-      'Hi, main Jerry hoon, aapka Muse help assistant. CRM mein kuch bhi kaise kaam karta hai poochho — WhatsApp, Instagram, booking, Studio OS — English ya Hinglish mein.',
+      'Hi! CRM mein kuch bhi kaise kaam karta hai poochho — WhatsApp, Instagram, booking, Studio OS — English ya Hinglish mein.',
   },
 } as const;
 
@@ -295,26 +293,23 @@ export function HelpChatbot() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label={open ? 'Close Muse Help' : 'Open Muse Help — ask Jerry'}
+        aria-label={open ? 'Close chat' : 'Open chat'}
         aria-expanded={open}
         className={cn(
-          'fixed right-4 z-40 flex touch-manipulation items-center gap-2 rounded-full pr-3.5 shadow-lg transition-transform select-none active:scale-95',
+          'fixed right-4 z-40 flex h-11 w-11 touch-manipulation items-center justify-center overflow-hidden rounded-full shadow-lg transition-transform select-none active:scale-95',
           'bg-primary text-primary-foreground hover:bg-primary-hover',
           'focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2',
           'sm:right-6',
           bubbleBottom
         )}
       >
-        <JerryAvatar className="h-12 w-12 shrink-0" />
-        <span className="text-sm font-semibold whitespace-nowrap">
-          {open ? 'Close' : 'Jerry · Muse Help'}
-        </span>
+        <JerryAvatar className="h-11 w-11 shrink-0" />
       </button>
 
       {open && (
         <section
           role="dialog"
-          aria-label="Jerry — Muse Help chat"
+          aria-label="Chat"
           className={cn(
             'border-border bg-card fixed inset-x-3 z-40 flex max-h-[min(72dvh,620px)] flex-col overflow-hidden rounded-3xl border shadow-2xl',
             'sm:inset-x-auto sm:right-6 sm:w-[400px]',
@@ -326,9 +321,6 @@ export function HelpChatbot() {
             <JerryAvatar className="h-10 w-10 shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="text-foreground truncate text-sm font-semibold">
-                {t.title}
-              </p>
-              <p className="text-muted-foreground truncate text-xs">
                 {t.subtitle} · Plan {plan}
               </p>
             </div>
@@ -366,7 +358,7 @@ export function HelpChatbot() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Close help chat"
+              aria-label="Close chat"
               className="text-muted-foreground hover:bg-muted shrink-0 touch-manipulation rounded-full p-1.5"
             >
               <X className="h-5 w-5" aria-hidden />
@@ -470,7 +462,7 @@ export function HelpChatbot() {
             {busy && (
               <div className="bg-muted text-muted-foreground flex w-fit items-center gap-2 rounded-2xl rounded-bl-md px-3.5 py-2.5 text-sm">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                Jerry…
+                …
               </div>
             )}
 
