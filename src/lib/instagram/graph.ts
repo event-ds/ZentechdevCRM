@@ -33,7 +33,56 @@ export const DEFAULT_INSTAGRAM_CONFIG_ID = "1922487092084567";
 export function resolveInstagramConfigId(
   envValue: string | undefined
 ): string {
-  return envValue?.trim() || DEFAULT_INSTAGRAM_CONFIG_ID;
+  return cleanMetaId(envValue) || DEFAULT_INSTAGRAM_CONFIG_ID;
+}
+
+/** Env values pasted into Vercel often carry quotes, newlines, BOM or
+ * zero-width chars. Extract the longest digit run (app/config ids). */
+export function cleanMetaId(raw: string | undefined): string | undefined {
+  const runs = (raw ?? "").match(/\d+/g);
+  return runs?.sort((a, b) => b.length - a.length)[0];
+}
+
+/**
+ * All plausible app-secret candidates from an env value: comma /
+ * semicolon / whitespace separated, quotes and labels stripped.
+ * Only exact 32-hex tokens count (a pasted EAA access token never
+ * yields a candidate). Order preserved, deduped.
+ */
+export function parseAppSecretCandidates(
+  ...rawValues: (string | undefined)[]
+): string[] {
+  const out: string[] = [];
+  for (const raw of rawValues) {
+    for (const token of (raw ?? "").split(/[,;\s]+/)) {
+      const cleaned = token.replace(/^[^0-9a-fA-F]+|[^0-9a-fA-F]+$/g, "");
+      const candidates =
+        cleaned.length <= 40
+          ? (cleaned.match(/[0-9a-fA-F]{32}/g) ?? [])
+          : [];
+      for (const c of candidates) {
+        const lower = c.toLowerCase();
+        if (!out.includes(lower)) out.push(lower);
+      }
+    }
+  }
+  return out;
+}
+
+/** Sanitized Graph error message slug for diagnostics: words only,
+ * no digits, urls, or long token-like strings. */
+export function sanitizeGraphMessage(message: unknown): string {
+  if (typeof message !== "string") return "";
+  return message
+    .toLowerCase()
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[a-z0-9_-]{20,}/g, " ")
+    .replace(/[^a-z ]+/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 7)
+    .join("_")
+    .slice(0, 56);
 }
 
 export function buildInstagramOAuthUrl(opts: {

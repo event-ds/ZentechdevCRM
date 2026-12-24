@@ -7,6 +7,9 @@ import {
   IG_GRAPH_BASE,
   INSTAGRAM_SCOPES,
   buildInstagramOAuthUrl,
+  cleanMetaId,
+  parseAppSecretCandidates,
+  sanitizeGraphMessage,
   resolveInstagramConfigId,
   selectAssignedInstagramAccount,
   buildPrivateReplyPayload,
@@ -383,5 +386,24 @@ describe("signature verification", () => {
     expect(verifyInstagramSignature(body, null, [secret])).toBe(false);
     expect(verifyInstagramSignature(body, "sha1=abc", [secret])).toBe(false);
     expect(verifyInstagramSignature(body, sign(secret), [])).toBe(false);
+  });
+});
+
+describe("env parsing + diagnostics", () => {
+  it("cleanMetaId strips quotes/newlines/labels", () => {
+    expect(cleanMetaId('"1152921797711776"\n')).toBe("1152921797711776");
+    expect(cleanMetaId("META_APP_ID=1152921797711776")).toBe("1152921797711776");
+    expect(cleanMetaId("")).toBeUndefined();
+  });
+  it("secret candidates: quoted, comma list, EAA token ignored", () => {
+    const a="a".repeat(32), b="0123456789abcdef".repeat(2);
+    expect(parseAppSecretCandidates(`"${a}"`)).toEqual([a]);
+    expect(parseAppSecretCandidates(`${a}, ${b}`)).toEqual([a,b]);
+    expect(parseAppSecretCandidates(`EAA${"x".repeat(80)}`)).toEqual([]);
+    expect(parseAppSecretCandidates(`\n${a}\n`)).toEqual([a]);
+  });
+  it("sanitizeGraphMessage keeps words, drops tokens/digits", () => {
+    expect(sanitizeGraphMessage("Error validating client secret.")).toBe("error_validating_client_secret");
+    expect(sanitizeGraphMessage("bad 12345678901234567890 token abcdefghijklmnopqrstuvwx")).not.toMatch(/\d/);
   });
 });

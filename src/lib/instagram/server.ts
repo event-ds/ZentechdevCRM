@@ -8,7 +8,10 @@ import {
   INSTAGRAM_SCOPES,
   buildPrivateReplyPayload,
   buildTextMessagePayload,
+  cleanMetaId,
+  parseAppSecretCandidates,
   resolveInstagramConfigId,
+  sanitizeGraphMessage,
   selectAssignedInstagramAccount,
   type AssignedInstagramAccount,
   isWindowOpen,
@@ -56,30 +59,33 @@ export class InstagramError extends Error {
   }
 }
 
-function firstSecret(raw: string | undefined): string | undefined {
-  return (raw ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .find((s) => /^[0-9a-fA-F]{32}$/.test(s));
-}
-
 export function instagramCredentials(): {
   appId: string;
   appSecret: string;
+  appIdCandidates: string[];
+  appSecretCandidates: string[];
   configId: string;
 } | null {
-  const appId =
-    process.env.META_APP_ID?.trim() || process.env.INSTAGRAM_APP_ID?.trim();
-  // META_APP_SECRET may be a comma-separated list and was previously
-  // filled with a WhatsApp access token (EAA…) in this deployment —
-  // only a 32-hex entry is a real app secret (meta-ads pattern).
-  const appSecret =
-    firstSecret(process.env.META_APP_SECRET) ??
-    firstSecret(process.env.INSTAGRAM_APP_SECRET);
-  if (!appId || !appSecret) return null;
+  const appIdCandidates = [
+    ...new Set(
+      [cleanMetaId(process.env.META_APP_ID), cleanMetaId(process.env.INSTAGRAM_APP_ID)].filter(
+        (v): v is string => Boolean(v)
+      )
+    ),
+  ];
+  // META_APP_SECRET may be a comma list, quoted, or previously held a
+  // WhatsApp access token — only 32-hex entries are real secrets, and
+  // every candidate is tried at exchange (first may be stale/wrong app).
+  const appSecretCandidates = parseAppSecretCandidates(
+    process.env.META_APP_SECRET,
+    process.env.INSTAGRAM_APP_SECRET
+  );
+  if (!appIdCandidates.length || !appSecretCandidates.length) return null;
   return {
-    appId,
-    appSecret,
+    appId: appIdCandidates[0],
+    appSecret: appSecretCandidates[0],
+    appIdCandidates,
+    appSecretCandidates,
     configId: resolveInstagramConfigId(
       process.env.META_INSTAGRAM_CONFIG_ID ??
         process.env.INSTAGRAM_CONFIG_ID
@@ -107,11 +113,14 @@ export interface InstagramSetupStatus {
 export function instagramSetupStatus(): InstagramSetupStatus {
   return {
     appId: Boolean(
-      process.env.META_APP_ID?.trim() || process.env.INSTAGRAM_APP_ID?.trim()
+      cleanMetaId(process.env.META_APP_ID) ??
+        cleanMetaId(process.env.INSTAGRAM_APP_ID)
     ),
     appSecret:
-      (firstSecret(process.env.META_APP_SECRET) ??
-        firstSecret(process.env.INSTAGRAM_APP_SECRET)) != null,
+      parseAppSecretCandidates(
+        process.env.META_APP_SECRET,
+        process.env.INSTAGRAM_APP_SECRET
+      ).length > 0,
     // Always resolvable: env override or the built-in WA CRM config.
     configId: true,
     verifyToken: instagramWebhookVerifyToken() !== null,
@@ -425,7 +434,12 @@ export async function loadMessages(
 // ---------------------------------------------------------------
 
 interface GraphErrorBody {
-  error?: { code?: number; error_subcode?: number; type?: string };
+  error?: {
+    code?: number;
+    error_subcode?: number;
+    type?: string;
+    message?: string;
+  };
   error_type?: string;
   code?: number;
 }
@@ -434,13 +448,14 @@ function graphErrorCode(status: number, body: GraphErrorBody | null): string {
   const code = body?.error?.code ?? body?.code;
   if (code === 190) return "token_expired";
   const sub = body?.error?.error_subcode;
-  return `graph_${code ?? status}${sub ? `_${sub}` : ""}`;
+  const msg = sanitizeGraphMessage(body?.error?.message);
+  return `graph_${code ?? status}${sub ? `_${sub}` : ""}${msg ? `_${msg}` : ""}`;
 }
 
 function appSecretProof(token: string): string | null {
   const creds = instagramCredentials();
   if (!creds) return null;
-  return createHmac("sha256", creds.appSecret).update(token).digest("hex");
+  return createHmac("sha256", lastWorkingSecret ?? creds.appSecret).update(token).digest("hex");
 }
 
 type GraphAuthMode = "bearer-proof" | "param" | "bearer";
@@ -537,43 +552,81 @@ async function graphPostForm(
  * from the dashboard configuration (expires_in may be absent for a
  * non-expiring configuration).
  */
+let lastWorkingSecret: string | null = null;
+
 export async function exchangeCodeForLongLivedToken(
   code: string,
   redirectUri: string
 ): Promise<{ token: string; expiresAt: string | null }> {
   const creds = instagramCredentials();
   if (!creds) throw new InstagramError("env_missing");
+  const cleanCode = code.replace(/#_$/, "").trim();
 
-  // Meta Unified Login docs: exchange WITHOUT redirect_uri
-  // (config_id flow); including it returns graph error 1.
-  void redirectUri;
-  let body: Record<string, unknown>;
-  try {
-    body = await graphGet("oauth/access_token", {
-      client_id: creds.appId,
-      client_secret: creds.appSecret,
-      code: code.replace(/#_$/, ""),
-    });
-  } catch (err) {
-    throw new InstagramError(
-      `token_${err instanceof InstagramError ? err.code : "unknown"}`
-    );
+  // Exhaust exchange shapes sequentially. Failed validation does not
+  // consume the code; a success returns immediately. Variants cover
+  // redirect_uri present/absent, GET vs POST, grant_type, config_id,
+  // and every app-id/secret candidate parsed from env.
+  type Attempt = { label: string; run: () => Promise<Record<string, unknown>> };
+  const attempts: Attempt[] = [];
+  for (const appId of creds.appIdCandidates) {
+    for (const secret of creds.appSecretCandidates) {
+      const base = { client_id: appId, client_secret: secret, code: cleanCode };
+      const post = (fields: Record<string, string>) => async () => {
+        const res = await fetch(`${IG_GRAPH_BASE}/oauth/access_token`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams(fields),
+          cache: "no-store",
+        });
+        const body = (await res.json().catch(() => null)) as
+          (Record<string, unknown> & GraphErrorBody) | null;
+        if (!res.ok || !body || body.error) {
+          throw new InstagramError(graphErrorCode(res.status, body));
+        }
+        return body;
+      };
+      attempts.push(
+        { label: "get_redirect", run: () => graphGet("oauth/access_token", { ...base, redirect_uri: redirectUri }) },
+        { label: "get_redirect_config", run: () => graphGet("oauth/access_token", { ...base, redirect_uri: redirectUri, config_id: creds.configId }) },
+        { label: "post_redirect_grant", run: post({ ...base, redirect_uri: redirectUri, grant_type: "authorization_code" }) },
+        { label: "post_grant", run: post({ ...base, grant_type: "authorization_code" }) },
+        { label: "get_plain", run: () => graphGet("oauth/access_token", base) },
+      );
+      // Tag secret for proof reuse via closure index below.
+      attempts.slice(-5).forEach((a) => ((a as Attempt & { secret?: string }).secret = secret));
+    }
   }
-  const token =
-    typeof body.access_token === "string" && body.access_token
-      ? body.access_token
-      : null;
-  if (!token) throw new InstagramError("no_token");
-  const expiresIn =
-    typeof body.expires_in === "number" && body.expires_in > 0
-      ? body.expires_in
-      : null;
-  return {
-    token,
-    expiresAt: expiresIn
-      ? new Date(Date.now() + expiresIn * 1000).toISOString()
-      : null,
-  };
+
+  const errors: string[] = [];
+  for (const attempt of attempts) {
+    try {
+      const body = await attempt.run();
+      const token =
+        typeof body.access_token === "string" && body.access_token
+          ? body.access_token
+          : null;
+      if (!token) throw new InstagramError("no_token");
+      lastWorkingSecret = (attempt as Attempt & { secret?: string }).secret ?? null;
+      const expiresIn =
+        typeof body.expires_in === "number" && body.expires_in > 0
+          ? body.expires_in
+          : null;
+      return {
+        token,
+        expiresAt: expiresIn
+          ? new Date(Date.now() + expiresIn * 1000).toISOString()
+          : null,
+      };
+    } catch (err) {
+      const codeName = err instanceof InstagramError ? err.code : "unknown";
+      errors.push(`${attempt.label}:${codeName}`);
+      // Code itself invalid/expired: further shapes cannot help.
+      if (/invalid.*code|code.*expired|authorization_code/.test(codeName) && !codeName.includes("grant")) break;
+    }
+  }
+  console.error("[instagram] token exchange attempts failed:", errors.join(" | "));
+  const first = errors[0]?.split(":").slice(1).join(":") ?? "unknown";
+  throw new InstagramError(`token_${first}`.slice(0, 120));
 }
 
 export interface InstagramProfile {
