@@ -128,3 +128,42 @@ export async function persistBotMessage(
     .eq('id', args.conversationId)
     .eq('account_id', args.accountId);
 }
+
+/**
+ * Record a bot send Meta rejected, so the thread shows a failed bubble
+ * with Meta's reason instead of silence. Previously bot rows were only
+ * inserted after Meta accepted, so a locked WABA / bad token produced
+ * no message row and no visible error (only engine logs). Best-effort:
+ * never throws, the caller rethrows the original send error.
+ */
+export async function persistFailedBotMessage(
+  db: SupabaseClient,
+  args: {
+    conversationId: string;
+    row: Record<string, unknown>;
+    error: unknown;
+  }
+): Promise<void> {
+  const err = args.error as {
+    message?: string;
+    code?: number | null;
+    details?: string | null;
+  } | null;
+  try {
+    const { error: msgErr } = await db.from('messages').insert({
+      conversation_id: args.conversationId,
+      sender_type: 'bot',
+      ...args.row,
+      message_id: null,
+      status: 'failed',
+      error_code: typeof err?.code === 'number' ? err.code : null,
+      error_title: err?.message ?? String(args.error),
+      error_details: err?.details ?? null,
+    });
+    if (msgErr) {
+      console.error('[engine-send] failed-message insert failed:', msgErr);
+    }
+  } catch (insertErr) {
+    console.error('[engine-send] failed-message insert threw:', insertErr);
+  }
+}

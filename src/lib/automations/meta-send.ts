@@ -7,6 +7,7 @@ import {
 import { decrypt } from '@/lib/whatsapp/encryption'
 import {
   persistBotMessage,
+  persistFailedBotMessage,
   resolveEngineRecipient,
   sendWithPhoneVariants,
 } from '@/lib/whatsapp/engine-send'
@@ -165,8 +166,6 @@ async function sendViaMeta(input: SendInput): Promise<{ whatsapp_message_id: str
     return r.messageId
   }
 
-  const waMessageId = await sendWithPhoneVariants(db, recipient, attempt)
-
   const content_type = input.kind === 'template' ? 'template' : 'text'
   // Templates persist the substituted body, same as the manual and
   // public-API send paths. This was unconditionally null, so every
@@ -176,6 +175,23 @@ async function sendViaMeta(input: SendInput): Promise<{ whatsapp_message_id: str
       ? input.text
       : templateContentText(templateRow, input.params ?? [])
   const template_name = input.kind === 'template' ? input.templateName : null
+
+  let waMessageId: string
+  try {
+    waMessageId = await sendWithPhoneVariants(db, recipient, attempt)
+  } catch (err) {
+    await persistFailedBotMessage(db, {
+      conversationId: input.conversationId,
+      row: {
+        content_type,
+        content_text,
+        media_url: templateHeaderMediaUrl(templateRow),
+        template_name,
+      },
+      error: err,
+    })
+    throw err
+  }
 
   await persistBotMessage(db, {
     accountId: input.accountId,

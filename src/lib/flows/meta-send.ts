@@ -12,6 +12,7 @@ import type { InteractiveMessagePayload } from '@/lib/whatsapp/interactive'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import {
   persistBotMessage,
+  persistFailedBotMessage,
   resolveEngineRecipient,
   sendWithPhoneVariants,
 } from '@/lib/whatsapp/engine-send'
@@ -71,14 +72,26 @@ async function engineSendBase(
 
   const creds = await loadAccountMetaCredentials(db, args.accountId)
 
-  const waMessageId = await sendWithPhoneVariants(
-    db,
-    recipient,
-    async (phone) => {
-      const r = await send(creds, phone)
-      return r.messageId
-    },
-  )
+  let waMessageId: string
+  try {
+    waMessageId = await sendWithPhoneVariants(
+      db,
+      recipient,
+      async (phone) => {
+        const r = await send(creds, phone)
+        return r.messageId
+      },
+    )
+  } catch (err) {
+    // Visible failed bubble with Meta's reason; then rethrow so the
+    // flow run still records the failure.
+    await persistFailedBotMessage(db, {
+      conversationId: args.conversationId,
+      row: message('').row,
+      error: err,
+    })
+    throw err
+  }
 
   await persistBotMessage(db, {
     accountId: args.accountId,
