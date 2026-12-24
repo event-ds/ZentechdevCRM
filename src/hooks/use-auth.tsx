@@ -425,9 +425,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ? "ready"
           : "unlinked";
 
-  return (
-    <AuthContext.Provider
-      value={{
+  const value = useMemo<AuthContextValue>(
+    () => ({
         user,
         profile,
         loading,
@@ -439,8 +438,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         accountStatus,
         accountStatusDetail: statusDetail,
         ...derived,
-      }}
-    >
+    }),
+    [user, profile, loading, profileLoading, signOut, refreshProfile, account, accountStatus, statusDetail, derived]
+  );
+
+  return (
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

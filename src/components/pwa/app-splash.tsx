@@ -27,9 +27,9 @@ import { brand } from '@/lib/brand.config';
  */
 
 const SESSION_KEY = 'zentechdev-splash-shown';
-const MIN_VISIBLE_MS = 450;
-const MAX_VISIBLE_MS = 1200;
-const FADE_MS = 300;
+const MIN_VISIBLE_MS = 120;
+const MAX_VISIBLE_MS = 700;
+const FADE_MS = 180;
 
 type Phase = 'visible' | 'fading' | 'gone';
 

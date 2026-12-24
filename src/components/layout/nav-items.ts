@@ -51,6 +51,8 @@ export interface NavItem {
    * Purely informational — doesn't affect routing or access.
    */
   beta?: boolean;
+  /** false = do not prefetch heavy route JS until hover/tap. */
+  prefetch?: boolean;
 }
 
 export const navItems: NavItem[] = [
@@ -75,33 +77,33 @@ export const navItems: NavItem[] = [
     group: "main",
   },
   {
-    href: "/instagram",
+    href: "/instagram", prefetch: false,
     labelKey: "instagram",
     icon: Camera,
     group: "main",
     beta: true,
   },
   {
-    href: "/ads",
+    href: "/ads", prefetch: false,
     labelKey: "metaAds",
     icon: Megaphone,
     group: "main",
     beta: true,
   },
   // Remaining sections.
-  { href: "/contacts", labelKey: "contacts", icon: Users, group: "more" },
-  { href: "/pipelines", labelKey: "pipelines", icon: GitBranch, group: "more" },
-  { href: "/broadcasts", labelKey: "broadcasts", icon: Radio, group: "more" },
+  { href: "/contacts", prefetch: false, labelKey: "contacts", icon: Users, group: "more" },
+  { href: "/pipelines", prefetch: false, labelKey: "pipelines", icon: GitBranch, group: "more" },
+  { href: "/broadcasts", prefetch: false, labelKey: "broadcasts", icon: Radio, group: "more" },
   // ZenDev hub — password-gated internal tools (Automations / Flows /
   // AI Agents). Last in "more" so it sits directly above Settings in
   // both the sidebar and the mobile More sheet (Settings is appended
   // after the "more" group in both surfaces).
-  { href: "/zendev", labelKey: "zendev", icon: Lock, group: "more" },
+  { href: "/zendev", prefetch: false, labelKey: "zendev", icon: Lock, group: "more" },
 ];
 
 export const bottomNavItems: NavItem[] = [
   {
-    href: "/settings",
+    href: "/settings", prefetch: false,
     labelKey: "settings",
     icon: Settings,
     group: "settings",

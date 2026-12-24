@@ -27,6 +27,8 @@ const inter = Inter({
 const manrope = Manrope({
   variable: "--font-heading",
   subsets: ["latin"],
+  display: "swap",
+  preload: false,
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -172,7 +174,20 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const locale = await getLocale();
-  const messages = await getMessages();
+  const allMessages = await getMessages();
+  // Server-only namespaces never reach the browser: Api/Validation/
+  // LibErrors/Starter* are used by API routes & seeders only (verified
+  // no useTranslations() call sites). Dropping them cuts ~28KB from
+  // every page's inline RSC payload.
+  const {
+    Api: _api,
+    Validation: _validation,
+    LibErrors: _libErrors,
+    StarterFlows: _starterFlows,
+    StarterAutomations: _starterAutomations,
+    Metadata: _metadata,
+    ...messages
+  } = allMessages as Record<string, unknown>;
 
   return (
     <html

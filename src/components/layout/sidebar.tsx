@@ -111,6 +111,7 @@ export function Sidebar({
     return (
       <li key={item.href}>
         <Link
+          prefetch={item.prefetch}
           href={item.href}
           aria-current={isActive ? "page" : undefined}
           className={cn(

@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { MessageSquare } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 
-import { BarChart } from '@/components/tremor/bar-chart'
+import dynamic from 'next/dynamic'
+const BarChart = dynamic(() => import('@/components/tremor/bar-chart').then(m => m.BarChart), { ssr: false })
 import {
   Card,
   CardAction,

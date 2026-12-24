@@ -78,6 +78,7 @@ const nextConfig: NextConfig = {
   // Harmless outside Docker: `next start` keeps working as before.
   output: "standalone",
   experimental: {
+    optimizePackageImports: ["recharts", "lucide-react", "date-fns"],
     turbopackPluginRuntimeStrategy: "workerThreads",
     cpus: 4,
   },

@@ -89,6 +89,7 @@ export function MobileBottomNav({
             return (
               <li key={item.href} className="min-w-0">
                 <Link
+                  prefetch={item.prefetch}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
@@ -217,6 +218,7 @@ export function MobileBottomNav({
                   className={cn("min-w-0", prominent && "col-span-2")}
                 >
                   <Link
+                    prefetch={item.prefetch}
                     href={item.href}
                     onClick={() => setMoreOpen(false)}
                     aria-current={isActive ? "page" : undefined}

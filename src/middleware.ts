@@ -8,6 +8,19 @@ import {
 } from '@/lib/zendev/gate'
 
 export async function middleware(request: NextRequest) {
+  const { pathname: earlyPath } = request.nextUrl
+  // Public assets & webhook receivers never need a session lookup —
+  // skipping getUser() (a Supabase Auth network round-trip) here
+  // speeds PWA launch and webhook acks.
+  if (
+    earlyPath === '/sw.js' ||
+    earlyPath === '/manifest.webmanifest' ||
+    earlyPath === '/offline' ||
+    earlyPath.startsWith('/brand/') ||
+    earlyPath.includes('/webhook')
+  ) {
+    return NextResponse.next({ request })
+  }
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(

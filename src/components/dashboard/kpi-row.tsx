@@ -10,7 +10,8 @@ import {
   type DashboardOverview,
 } from '@/lib/dashboard/overview'
 import { KpiTile, KpiTileSkeleton, TargetBar } from './kpi-tile'
-import { Sparkline } from './sparkline'
+import dynamic from 'next/dynamic'
+const Sparkline = dynamic(() => import('./sparkline').then(m => m.Sparkline), { ssr: false })
 import { useFormatDuration } from './use-format-duration'
 
 export function KpiRow({
