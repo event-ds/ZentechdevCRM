@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -9,8 +9,10 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Lock,
   Search,
   Send,
+  X,
   Zap,
 } from 'lucide-react';
 
@@ -70,6 +72,85 @@ function DemoChip() {
     >
       {t('demoData')}
     </span>
+  );
+}
+
+export type InstagramTabId = 'inbox' | 'rules' | 'log';
+
+/**
+ * Keep-alive tab switcher: all three panels are rendered once from
+ * data loaded in a single server round-trip and stay mounted
+ * (hidden), so switching Inbox / Rules / Log is instant state —
+ * no navigation, no refetch waterfall. The URL ?tab= is updated
+ * with replaceState for deep links. Fresh data arrives via a
+ * throttled background router.refresh() on window focus, which
+ * preserves client state (search, open rule form, scroll).
+ */
+export function InstagramTabs({
+  initialTab,
+  labels,
+  navLabel,
+  hideNavOnMobile = false,
+  panels,
+}: {
+  initialTab: InstagramTabId;
+  labels: Record<InstagramTabId, string>;
+  navLabel: string;
+  hideNavOnMobile?: boolean;
+  panels: Record<InstagramTabId, ReactNode>;
+}) {
+  const router = useRouter();
+  const [tab, setTab] = useState<InstagramTabId>(initialTab);
+  const lastRefresh = useRef(0);
+
+  useEffect(() => {
+    const onFocus = () => {
+      const now = Date.now();
+      if (now - lastRefresh.current < 60_000) return;
+      lastRefresh.current = now;
+      router.refresh();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [router]);
+
+  const select = (next: InstagramTabId) => {
+    setTab(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', next);
+    window.history.replaceState(null, '', url);
+  };
+
+  const ids: InstagramTabId[] = ['inbox', 'rules', 'log'];
+  return (
+    <>
+      <nav
+        aria-label={navLabel}
+        className={`mt-4 flex gap-2 overflow-x-auto pb-1 max-md:px-4 ${hideNavOnMobile ? 'max-md:hidden' : ''}`}
+      >
+        {ids.map((id) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={tab === id ? 'page' : undefined}
+            onClick={() => select(id)}
+            className="inline-flex min-h-11 shrink-0 touch-manipulation items-center rounded-full border px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors"
+            style={
+              tab === id
+                ? { background: FOREST, borderColor: FOREST, color: '#FFFAF0' }
+                : { background: '#FFFFFF', borderColor: SAND, color: FOREST }
+            }
+          >
+            {labels[id]}
+          </button>
+        ))}
+      </nav>
+      {ids.map((id) => (
+        <div key={id} hidden={tab !== id} aria-hidden={tab !== id}>
+          {panels[id]}
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -194,6 +275,221 @@ export function InstagramControls({
         <p className="w-full text-xs opacity-70">{t('connectDisabledHint')}</p>
       )}
     </div>
+  );
+}
+
+/**
+ * ZenDev tools — the ONLY entry point on the client Instagram tab:
+ * a floating button (above the mobile bottom nav) opening a pop-up.
+ * The pop-up is password-gated with the existing ZenDev session
+ * (/api/zendev/status + /api/zendev/unlock); only after unlocking
+ * does it show Connect/Reconnect/Disconnect + connection status.
+ * Clients see a clean tab; ZenTechDev developers manage setup here.
+ * Connect/disconnect APIs are also ZenDev-gated server-side.
+ */
+export function InstagramZenDevTools({
+  connected,
+  username,
+  lastSyncedAt,
+  tokenExpiresAt,
+  lastError,
+  canManage,
+  disabledReason,
+}: {
+  connected: boolean;
+  username: string | null;
+  lastSyncedAt: string | null;
+  tokenExpiresAt: string | null;
+  lastError: string | null;
+  canManage: boolean;
+  disabledReason?: string | null;
+}) {
+  const t = useTranslations('Instagram');
+  const tZen = useTranslations('ZenDev');
+  const [open, setOpen] = useState(false);
+  const [gate, setGate] = useState<'checking' | 'locked' | 'unlocked'>(
+    'checking'
+  );
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const openPopup = async () => {
+    setOpen(true);
+    setError(null);
+    setGate('checking');
+    try {
+      const res = await fetch('/api/zendev/status', { cache: 'no-store' });
+      const data = (await res.json().catch(() => ({}))) as {
+        unlocked?: boolean;
+      };
+      setGate(data.unlocked ? 'unlocked' : 'locked');
+    } catch {
+      setGate('locked');
+    }
+  };
+
+  const unlock = async () => {
+    if (busy || !password) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/zendev/unlock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      if (res.ok) {
+        setPassword('');
+        setGate('unlocked');
+      } else {
+        setError(
+          res.status === 401 || res.status === 403
+            ? tZen('wrongPassword')
+            : tZen('unlockError')
+        );
+      }
+    } catch {
+      setError(tZen('unlockError'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => void openPopup()}
+        aria-label={t('zendevTools')}
+        className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-semibold text-[#FFFAF0] shadow-lg md:right-6 md:bottom-6"
+        style={{ background: FOREST }}
+      >
+        <Lock className="h-4 w-4" aria-hidden />
+        {t('zendevTools')}
+      </button>
+
+      {open && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('zendevTools')}
+          onClick={() => setOpen(false)}
+        >
+          <div
+            className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-[#FFFAF0] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-[#0B0F0D] shadow-xl sm:rounded-3xl sm:pb-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2
+                  className="flex items-center gap-2 text-lg font-bold"
+                  style={{ color: FOREST }}
+                >
+                  <Lock className="h-5 w-5" aria-hidden />
+                  {t('zendevTools')}
+                </h2>
+                <p className="mt-0.5 text-sm opacity-70">
+                  {t('zendevToolsDesc')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+                className="inline-flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center rounded-full border bg-white"
+                style={{ borderColor: SAND, color: FOREST }}
+              >
+                <X className="h-5 w-5" aria-hidden />
+              </button>
+            </div>
+
+            {gate === 'checking' && (
+              <p className="mt-5 text-sm opacity-70">{tZen('loading')}</p>
+            )}
+
+            {gate === 'locked' && (
+              <form
+                className="mt-5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void unlock();
+                }}
+              >
+                <label
+                  htmlFor="ig-zendev-password"
+                  className="text-xs font-semibold tracking-wide uppercase opacity-60"
+                >
+                  {tZen('passwordLabel')}
+                </label>
+                <input
+                  id="ig-zendev-password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  placeholder={tZen('passwordPlaceholder')}
+                  autoComplete="current-password"
+                  className={`${inputClass} mt-2`}
+                  style={{ borderColor: SAND }}
+                />
+                {error && (
+                  <p role="alert" className="mt-2 text-sm text-red-700">
+                    {error}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={busy || !password}
+                  className={`${buttonClass} mt-4 w-full`}
+                  style={{ background: FOREST }}
+                >
+                  {busy ? tZen('unlocking') : tZen('unlock')}
+                </button>
+              </form>
+            )}
+
+            {gate === 'unlocked' && (
+              <div className="mt-5 space-y-3 text-sm">
+                <p className="font-semibold">
+                  {connected
+                    ? t('connectedAs', { username: username ?? '' })
+                    : t('notConnected')}
+                </p>
+                {lastSyncedAt && (
+                  <p className="opacity-70">
+                    {t('lastSynced', {
+                      time: new Date(lastSyncedAt).toLocaleString(),
+                    })}
+                  </p>
+                )}
+                {tokenExpiresAt && (
+                  <p className="opacity-70">
+                    {t('tokenExpires', {
+                      date: new Date(tokenExpiresAt).toLocaleDateString(),
+                    })}
+                  </p>
+                )}
+                {lastError && (
+                  <p className="text-red-700">
+                    {t('lastError', { code: lastError })}
+                  </p>
+                )}
+                <p className="opacity-70">{t('subtitle')}</p>
+                <InstagramControls
+                  connected={connected}
+                  canManage={canManage}
+                  disabledReason={disabledReason}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

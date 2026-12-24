@@ -3236,7 +3236,10 @@
     "checkConnect": "Conecta tu cuenta de Instagram",
     "statusDone": "Listo",
     "statusMissing": "Falta",
-    "statusManual": "Revisar manualmente"
+    "statusManual": "Revisar manualmente",
+    "setupPending": "La configuración de Instagram está pendiente: ZenTechDev conectará tu cuenta.",
+    "zendevTools": "Herramientas ZenDev",
+    "zendevToolsDesc": "Solo equipo: conecta, reconecta o desconecta Instagram."
   },
   "ZenDev": {
     "title": "ZenDev",
@@ -3267,6 +3270,8 @@
     "locking": "Bloqueando…",
     "lockError": "No se pudo bloquear. Inténtalo de nuevo.",
     "showPassword": "Mostrar contraseña",
-    "hidePassword": "Ocultar contraseña"
+    "hidePassword": "Ocultar contraseña",
+    "instagram": "Configuración de Instagram",
+    "instagramDesc": "Conecta, reconecta o desconecta Instagram para esta cuenta. Solo equipo."
   }
 }

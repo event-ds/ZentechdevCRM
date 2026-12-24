@@ -26,17 +26,29 @@
  * already issued (they expire within 12h).
  */
 
-export const ZENDEV_COOKIE_NAME = 'zendev_session'
+export const ZENDEV_COOKIE_NAME = 'zendev_session';
 
 /** 12 hours, in seconds (cookie maxAge) and ms (token expiry). */
-export const ZENDEV_SESSION_MAX_AGE_SECONDS = 12 * 60 * 60
+export const ZENDEV_SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
 
 const FALLBACK_PASSWORD_SHA256 =
-  '9a6d734802aac2125a5f9c9daebfef20fe1de15ee7f815203b6554e1b8c8fa39'
+  '9a6d734802aac2125a5f9c9daebfef20fe1de15ee7f815203b6554e1b8c8fa39';
 
-const GATED_PAGE_PREFIXES = ['/automations', '/flows', '/agents', '/zendev/api-keys'] as const
+const GATED_PAGE_PREFIXES = [
+  '/automations',
+  '/flows',
+  '/agents',
+  '/zendev/api-keys',
+  '/zendev/instagram',
+] as const;
 // API-key management is team-only for EVERY method (even GET lists keys).
-const ALWAYS_GATED_API_PREFIXES = ['/api/account/api-keys'] as const
+// Instagram connect/disconnect is team-only (ZenTechDev sets it up
+// for clients); the OAuth callback stays ungated for Meta's redirect.
+const ALWAYS_GATED_API_PREFIXES = [
+  '/api/account/api-keys',
+  '/api/instagram/connect',
+  '/api/instagram/disconnect',
+] as const;
 // /api/ai/draft + autoreply stay client-usable (inbox AI assist); only
 // agent configuration surfaces are team-only.
 const GATED_API_PREFIXES = [
@@ -46,43 +58,43 @@ const GATED_API_PREFIXES = [
   '/api/ai/knowledge',
   '/api/ai/playground',
   '/api/ai/test',
-] as const
-const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+] as const;
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 function expectedPasswordSha256(): string {
-  const fromEnv = process.env.ZENDEV_PASSWORD_SHA256?.trim().toLowerCase()
+  const fromEnv = process.env.ZENDEV_PASSWORD_SHA256?.trim().toLowerCase();
   // A malformed (non-empty) env value is used as-is and simply never
   // matches — fail closed rather than silently reverting to the
   // built-in password the operator meant to replace.
-  return fromEnv || FALLBACK_PASSWORD_SHA256
+  return fromEnv || FALLBACK_PASSWORD_SHA256;
 }
 
 function sessionKeyMaterial(): string {
-  return process.env.ENCRYPTION_KEY?.trim() || FALLBACK_PASSWORD_SHA256
+  return process.env.ENCRYPTION_KEY?.trim() || FALLBACK_PASSWORD_SHA256;
 }
 
 function toHex(buffer: ArrayBuffer): string {
   return Array.from(new Uint8Array(buffer), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('')
+    b.toString(16).padStart(2, '0')
+  ).join('');
 }
 
 /** Constant-time string comparison (length difference folded in). */
 export function timingSafeEqual(a: string, b: string): boolean {
-  let diff = a.length ^ b.length
-  const len = Math.max(a.length, b.length)
+  let diff = a.length ^ b.length;
+  const len = Math.max(a.length, b.length);
   for (let i = 0; i < len; i++) {
-    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0)
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   }
-  return diff === 0
+  return diff === 0;
 }
 
 async function sha256Hex(input: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     'SHA-256',
-    new TextEncoder().encode(input),
-  )
-  return toHex(digest)
+    new TextEncoder().encode(input)
+  );
+  return toHex(digest);
 }
 
 async function hmacHex(payload: string): Promise<string> {
@@ -91,56 +103,56 @@ async function hmacHex(payload: string): Promise<string> {
     new TextEncoder().encode(sessionKeyMaterial()),
     { name: 'HMAC', hash: 'SHA-256' },
     false,
-    ['sign'],
-  )
+    ['sign']
+  );
   const sig = await crypto.subtle.sign(
     'HMAC',
     key,
-    new TextEncoder().encode(payload),
-  )
-  return toHex(sig)
+    new TextEncoder().encode(payload)
+  );
+  return toHex(sig);
 }
 
 /** True iff `password` hashes to the configured ZenDev digest. */
 export async function verifyZendevPassword(
-  password: unknown,
+  password: unknown
 ): Promise<boolean> {
-  if (typeof password !== 'string' || password.length === 0) return false
-  const digest = await sha256Hex(password)
-  return timingSafeEqual(digest, expectedPasswordSha256())
+  if (typeof password !== 'string' || password.length === 0) return false;
+  const digest = await sha256Hex(password);
+  return timingSafeEqual(digest, expectedPasswordSha256());
 }
 
 /** Mint a session token expiring 12h from `nowMs` (default: now). */
 export async function createZendevSession(
-  nowMs: number = Date.now(),
+  nowMs: number = Date.now()
 ): Promise<string> {
-  const exp = Math.floor(nowMs / 1000) + ZENDEV_SESSION_MAX_AGE_SECONDS
-  const sig = await hmacHex(`zendev:${exp}`)
-  return `${exp}.${sig}`
+  const exp = Math.floor(nowMs / 1000) + ZENDEV_SESSION_MAX_AGE_SECONDS;
+  const sig = await hmacHex(`zendev:${exp}`);
+  return `${exp}.${sig}`;
 }
 
 /** True iff `token` is a well-formed, unexpired, correctly signed session. */
 export async function verifyZendevSession(
   token: string | null | undefined,
-  nowMs: number = Date.now(),
+  nowMs: number = Date.now()
 ): Promise<boolean> {
-  if (!token) return false
-  const dot = token.indexOf('.')
-  if (dot <= 0 || dot === token.length - 1) return false
+  if (!token) return false;
+  const dot = token.indexOf('.');
+  if (dot <= 0 || dot === token.length - 1) return false;
 
-  const expRaw = token.slice(0, dot)
-  const sig = token.slice(dot + 1)
-  if (!/^\d+$/.test(expRaw)) return false
+  const expRaw = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  if (!/^\d+$/.test(expRaw)) return false;
 
-  const exp = Number(expRaw)
-  if (!Number.isSafeInteger(exp) || exp * 1000 <= nowMs) return false
+  const exp = Number(expRaw);
+  if (!Number.isSafeInteger(exp) || exp * 1000 <= nowMs) return false;
 
-  const expectedSig = await hmacHex(`zendev:${exp}`)
-  return timingSafeEqual(sig, expectedSig)
+  const expectedSig = await hmacHex(`zendev:${exp}`);
+  return timingSafeEqual(sig, expectedSig);
 }
 
 function matchesPrefix(pathname: string, prefix: string): boolean {
-  return pathname === prefix || pathname.startsWith(`${prefix}/`)
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
 /**
@@ -156,18 +168,18 @@ function matchesPrefix(pathname: string, prefix: string): boolean {
  */
 export function isZendevGatedPath(pathname: string, method: string): boolean {
   if (GATED_PAGE_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix))) {
-    return true
+    return true;
   }
 
   if (
     ALWAYS_GATED_API_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix))
   ) {
-    return true
+    return true;
   }
   if (!GATED_API_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix))) {
-    return false
+    return false;
   }
-  if (!MUTATING_METHODS.has(method.toUpperCase())) return false
-  if (pathname.includes('/cron') || pathname.includes('/engine')) return false
-  return true
+  if (!MUTATING_METHODS.has(method.toUpperCase())) return false;
+  if (pathname.includes('/cron') || pathname.includes('/engine')) return false;
+  return true;
 }

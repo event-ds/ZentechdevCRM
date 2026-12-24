@@ -1,8 +1,8 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { createHmac } from "node:crypto";
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createHmac } from 'node:crypto';
 
-import { checkRateLimit } from "@/lib/rate-limit";
-import { decrypt, encrypt } from "@/lib/whatsapp/encryption";
+import { checkRateLimit } from '@/lib/rate-limit';
+import { decrypt, encrypt } from '@/lib/whatsapp/encryption';
 import {
   IG_GRAPH_BASE,
   INSTAGRAM_SCOPES,
@@ -17,8 +17,8 @@ import {
   isWindowOpen,
   windowExpiryFrom,
   type IgSendPayload,
-} from "./graph";
-import { findMatchingRule } from "./keyword";
+} from './graph';
+import { findMatchingRule } from './keyword';
 import type {
   IgCommentEvent,
   IgCommentRule,
@@ -27,8 +27,8 @@ import type {
   IgMessageRow,
   InstagramConnection,
   InstagramSetupIssue,
-} from "./types";
-import type { IgWebhookEvent } from "./webhook";
+} from './types';
+import type { IgWebhookEvent } from './webhook';
 
 /**
  * Server-only Instagram channel (Unified Login, official API).
@@ -68,9 +68,10 @@ export function instagramCredentials(): {
 } | null {
   const appIdCandidates = [
     ...new Set(
-      [cleanMetaId(process.env.META_APP_ID), cleanMetaId(process.env.INSTAGRAM_APP_ID)].filter(
-        (v): v is string => Boolean(v)
-      )
+      [
+        cleanMetaId(process.env.META_APP_ID),
+        cleanMetaId(process.env.INSTAGRAM_APP_ID),
+      ].filter((v): v is string => Boolean(v))
     ),
   ];
   // META_APP_SECRET may be a comma list, quoted, or previously held a
@@ -87,8 +88,7 @@ export function instagramCredentials(): {
     appIdCandidates,
     appSecretCandidates,
     configId: resolveInstagramConfigId(
-      process.env.META_INSTAGRAM_CONFIG_ID ??
-        process.env.INSTAGRAM_CONFIG_ID
+      process.env.META_INSTAGRAM_CONFIG_ID ?? process.env.INSTAGRAM_CONFIG_ID
     ),
   };
 }
@@ -114,7 +114,7 @@ export function instagramSetupStatus(): InstagramSetupStatus {
   return {
     appId: Boolean(
       cleanMetaId(process.env.META_APP_ID) ??
-        cleanMetaId(process.env.INSTAGRAM_APP_ID)
+      cleanMetaId(process.env.INSTAGRAM_APP_ID)
     ),
     appSecret:
       parseAppSecretCandidates(
@@ -130,7 +130,7 @@ export function instagramSetupStatus(): InstagramSetupStatus {
 function siteBase(origin: string): string {
   return (process.env.NEXT_PUBLIC_SITE_URL?.trim() || origin).replace(
     /\/$/,
-    ""
+    ''
   );
 }
 
@@ -159,17 +159,17 @@ function isMissingTable(
 ): boolean {
   if (!error) return false;
   return (
-    error.code === "42P01" ||
-    error.code === "PGRST205" ||
-    (IG_TABLES.test(error.message ?? "") &&
-      /(does not exist|schema cache|not find)/i.test(error.message ?? ""))
+    error.code === '42P01' ||
+    error.code === 'PGRST205' ||
+    (IG_TABLES.test(error.message ?? '') &&
+      /(does not exist|schema cache|not find)/i.test(error.message ?? ''))
   );
 }
 
 function isUniqueViolation(
   error: { code?: string; message?: string } | null
 ): boolean {
-  return error?.code === "23505";
+  return error?.code === '23505';
 }
 
 // ---------------------------------------------------------------
@@ -190,10 +190,10 @@ interface IgAccountRow {
 }
 
 const CONNECTION_COLUMNS =
-  "ig_user_id, username, account_type, profile_picture_url, token_expires_at, last_synced_at, last_error";
+  'ig_user_id, username, account_type, profile_picture_url, token_expires_at, last_synced_at, last_error';
 
 function toConnection(
-  row: Omit<IgAccountRow, "id" | "account_id" | "encrypted_access_token">
+  row: Omit<IgAccountRow, 'id' | 'account_id' | 'encrypted_access_token'>
 ): InstagramConnection {
   return {
     igUserId: row.ig_user_id,
@@ -210,7 +210,7 @@ interface RuleRow {
   id: string;
   name: string;
   keyword: string;
-  match_type: "exact" | "contains" | "any";
+  match_type: 'exact' | 'contains' | 'any';
   media_id: string | null;
   public_reply_text: string | null;
   private_dm_text: string;
@@ -222,7 +222,7 @@ interface RuleRow {
 }
 
 const RULE_COLUMNS =
-  "id, name, keyword, match_type, media_id, public_reply_text, private_dm_text, button_title, button_url, is_active, created_at, updated_at";
+  'id, name, keyword, match_type, media_id, public_reply_text, private_dm_text, button_title, button_url, is_active, created_at, updated_at';
 
 function toRule(row: RuleRow): IgCommentRule {
   return {
@@ -253,7 +253,7 @@ export interface InstagramPageData {
   events: IgCommentEvent[];
 }
 
-export type InstagramPageTab = "inbox" | "rules" | "log";
+export type InstagramPageTab = 'inbox' | 'rules' | 'log';
 
 // Page-size caps: the inbox renders the whole list/thread client-side,
 // so fetch only what a phone screen can plausibly scroll through.
@@ -266,7 +266,7 @@ const EVENT_LIMIT = 50;
 // Single literal: Supabase's select-string type parser rejects
 // concatenated column lists.
 const CONVERSATION_COLUMNS =
-  "id, last_message_at, last_message_preview, unread_count, ig_contacts(id, igsid, username, name, window_expires_at)";
+  'id, last_message_at, last_message_preview, unread_count, ig_contacts(id, igsid, username, name, window_expires_at)';
 
 interface ConversationJoinedRow {
   id: string;
@@ -329,7 +329,7 @@ export async function loadInstagramPageData(
 ): Promise<InstagramPageData> {
   const empty: InstagramPageData = {
     connection: null,
-    issue: instagramCredentials() ? null : "env",
+    issue: instagramCredentials() ? null : 'env',
     conversations: [],
     rules: [],
     events: [],
@@ -338,34 +338,34 @@ export async function loadInstagramPageData(
   const db = admin();
   const [connRes, convRes, rulesRes, eventsRes] = await Promise.all([
     db
-      .from("ig_accounts")
+      .from('ig_accounts')
       .select(CONNECTION_COLUMNS)
-      .eq("account_id", accountId)
+      .eq('account_id', accountId)
       .maybeSingle(),
-    !tab || tab === "inbox"
+    !tab || tab === 'inbox'
       ? db
-          .from("ig_conversations")
+          .from('ig_conversations')
           .select(CONVERSATION_COLUMNS)
-          .eq("account_id", accountId)
-          .order("last_message_at", { ascending: false, nullsFirst: false })
+          .eq('account_id', accountId)
+          .order('last_message_at', { ascending: false, nullsFirst: false })
           .limit(CONVERSATION_LIMIT)
       : null,
-    !tab || tab === "rules"
+    !tab || tab === 'rules'
       ? db
-          .from("ig_comment_rules")
+          .from('ig_comment_rules')
           .select(RULE_COLUMNS)
-          .eq("account_id", accountId)
-          .order("created_at", { ascending: true })
+          .eq('account_id', accountId)
+          .order('created_at', { ascending: true })
           .limit(RULE_LIMIT)
       : null,
-    !tab || tab === "log"
+    !tab || tab === 'log'
       ? db
-          .from("ig_comment_events")
+          .from('ig_comment_events')
           .select(
-            "id, rule_id, comment_id, media_id, commenter_username, comment_text, status, error, created_at"
+            'id, rule_id, comment_id, media_id, commenter_username, comment_text, status, error, created_at'
           )
-          .eq("account_id", accountId)
-          .order("created_at", { ascending: false })
+          .eq('account_id', accountId)
+          .order('created_at', { ascending: false })
           .limit(EVENT_LIMIT)
       : null,
   ]);
@@ -373,10 +373,10 @@ export async function loadInstagramPageData(
   const firstError =
     connRes.error ?? convRes?.error ?? rulesRes?.error ?? eventsRes?.error;
   if (firstError) {
-    if (isMissingTable(firstError)) return { ...empty, issue: "table" };
+    if (isMissingTable(firstError)) return { ...empty, issue: 'table' };
     console.error(
-      "[instagram] page load failed:",
-      firstError.code ?? "unknown"
+      '[instagram] page load failed:',
+      firstError.code ?? 'unknown'
     );
     return empty;
   }
@@ -388,16 +388,12 @@ export async function loadInstagramPageData(
   // A deep-linked (?c=) thread older than the list cap must still
   // open instead of silently falling back to the newest thread.
   const selectedId = options?.selectedConversationId;
-  if (
-    tab === "inbox" &&
-    selectedId &&
-    !conversations.some((c) => c.id === selectedId)
-  ) {
+  if (selectedId && !conversations.some((c) => c.id === selectedId)) {
     const { data } = await db
-      .from("ig_conversations")
+      .from('ig_conversations')
       .select(CONVERSATION_COLUMNS)
-      .eq("account_id", accountId)
-      .eq("id", selectedId)
+      .eq('account_id', accountId)
+      .eq('id', selectedId)
       .maybeSingle();
     const selected = data
       ? toConversationSummary(data as ConversationJoinedRow)
@@ -411,11 +407,11 @@ export async function loadInstagramPageData(
       ? toConnection(
           connRes.data as Omit<
             IgAccountRow,
-            "id" | "account_id" | "encrypted_access_token"
+            'id' | 'account_id' | 'encrypted_access_token'
           >
         )
       : null,
-    issue: instagramCredentials() ? null : "env",
+    issue: instagramCredentials() ? null : 'env',
     conversations,
     rules: ((rulesRes?.data ?? []) as RuleRow[]).map(toRule),
     events: (
@@ -426,7 +422,7 @@ export async function loadInstagramPageData(
         media_id: string | null;
         commenter_username: string | null;
         comment_text: string | null;
-        status: IgCommentEvent["status"];
+        status: IgCommentEvent['status'];
         error: string | null;
         created_at: string;
       }[]
@@ -449,21 +445,21 @@ export async function loadMessages(
   conversationId: string
 ): Promise<IgMessageRow[]> {
   const { data, error } = await admin()
-    .from("ig_messages")
+    .from('ig_messages')
     .select(
-      "id, conversation_id, mid, direction, body, message_type, created_at"
+      'id, conversation_id, mid, direction, body, message_type, created_at'
     )
-    .eq("account_id", accountId)
-    .eq("conversation_id", conversationId)
+    .eq('account_id', accountId)
+    .eq('conversation_id', conversationId)
     // Newest 100, reversed below — ascending+limit would freeze
     // long threads at their first 100 messages forever.
-    .order("created_at", { ascending: false })
+    .order('created_at', { ascending: false })
     .limit(100);
   if (error) {
     if (!isMissingTable(error)) {
       console.error(
-        "[instagram] messages load failed:",
-        error.code ?? "unknown"
+        '[instagram] messages load failed:',
+        error.code ?? 'unknown'
       );
     }
     return [];
@@ -473,20 +469,22 @@ export async function loadMessages(
       id: string;
       conversation_id: string;
       mid: string | null;
-      direction: "inbound" | "outbound";
+      direction: 'inbound' | 'outbound';
       body: string | null;
       message_type: string;
       created_at: string;
     }[]
-  ).map((m) => ({
-    id: m.id,
-    conversationId: m.conversation_id,
-    mid: m.mid,
-    direction: m.direction,
-    body: m.body,
-    messageType: m.message_type,
-    createdAt: m.created_at,
-  })).reverse();
+  )
+    .map((m) => ({
+      id: m.id,
+      conversationId: m.conversation_id,
+      mid: m.mid,
+      direction: m.direction,
+      body: m.body,
+      messageType: m.message_type,
+      createdAt: m.created_at,
+    }))
+    .reverse();
 }
 
 // ---------------------------------------------------------------
@@ -506,43 +504,45 @@ interface GraphErrorBody {
 
 function graphErrorCode(status: number, body: GraphErrorBody | null): string {
   const code = body?.error?.code ?? body?.code;
-  if (code === 190) return "token_expired";
+  if (code === 190) return 'token_expired';
   const sub = body?.error?.error_subcode;
   const msg = sanitizeGraphMessage(body?.error?.message);
-  return `graph_${code ?? status}${sub ? `_${sub}` : ""}${msg ? `_${msg}` : ""}`;
+  return `graph_${code ?? status}${sub ? `_${sub}` : ''}${msg ? `_${msg}` : ''}`;
 }
 
 function appSecretProof(token: string): string | null {
   const creds = instagramCredentials();
   if (!creds) return null;
-  return createHmac("sha256", lastWorkingSecret ?? creds.appSecret).update(token).digest("hex");
+  return createHmac('sha256', lastWorkingSecret ?? creds.appSecret)
+    .update(token)
+    .digest('hex');
 }
 
-type GraphAuthMode = "bearer-proof" | "param" | "bearer";
+type GraphAuthMode = 'bearer-proof' | 'param' | 'bearer';
 
 async function graphGet(
   path: string,
   params: Record<string, string>,
   token?: string,
-  authMode: GraphAuthMode = "bearer-proof"
+  authMode: GraphAuthMode = 'bearer-proof'
 ): Promise<Record<string, unknown>> {
   const url = new URL(`${IG_GRAPH_BASE}/${path}`);
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
   }
-  if (token && authMode === "param") {
+  if (token && authMode === 'param') {
     // Meta's Unified Login guide passes access_token as a query
     // param; some system-user edges reject Bearer+proof with
     // graph error 1. Server-side only, never logged.
-    url.searchParams.set("access_token", token);
-  } else if (token && authMode === "bearer-proof") {
+    url.searchParams.set('access_token', token);
+  } else if (token && authMode === 'bearer-proof') {
     const proof = appSecretProof(token);
-    if (proof) url.searchParams.set("appsecret_proof", proof);
+    if (proof) url.searchParams.set('appsecret_proof', proof);
   }
   const res = await fetch(url, {
-    cache: "no-store",
+    cache: 'no-store',
     headers:
-      token && authMode !== "param"
+      token && authMode !== 'param'
         ? { Authorization: `Bearer ${token}` }
         : undefined,
   });
@@ -561,15 +561,15 @@ async function graphPostJson(
 ): Promise<Record<string, unknown>> {
   const url = new URL(`${IG_GRAPH_BASE}/${path}`);
   const proof = appSecretProof(token);
-  if (proof) url.searchParams.set("appsecret_proof", proof);
+  if (proof) url.searchParams.set('appsecret_proof', proof);
   const res = await fetch(url, {
-    method: "POST",
+    method: 'POST',
     headers: {
-      "Content-Type": "application/json",
+      'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(payload),
-    cache: "no-store",
+    cache: 'no-store',
   });
   const body = (await res.json().catch(() => null)) as
     (Record<string, unknown> & GraphErrorBody) | null;
@@ -586,15 +586,15 @@ async function graphPostForm(
 ): Promise<Record<string, unknown>> {
   const url = new URL(`${IG_GRAPH_BASE}/${path}`);
   const proof = appSecretProof(token);
-  if (proof) url.searchParams.set("appsecret_proof", proof);
+  if (proof) url.searchParams.set('appsecret_proof', proof);
   const res = await fetch(url, {
-    method: "POST",
+    method: 'POST',
     headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
+      'Content-Type': 'application/x-www-form-urlencoded',
       Authorization: `Bearer ${token}`,
     },
     body: new URLSearchParams(fields),
-    cache: "no-store",
+    cache: 'no-store',
   });
   const body = (await res.json().catch(() => null)) as
     (Record<string, unknown> & GraphErrorBody) | null;
@@ -619,8 +619,8 @@ export async function exchangeCodeForLongLivedToken(
   redirectUri: string
 ): Promise<{ token: string; expiresAt: string | null }> {
   const creds = instagramCredentials();
-  if (!creds) throw new InstagramError("env_missing");
-  const cleanCode = code.replace(/#_$/, "").trim();
+  if (!creds) throw new InstagramError('env_missing');
+  const cleanCode = code.replace(/#_$/, '').trim();
 
   // Exhaust exchange shapes sequentially. Failed validation does not
   // consume the code; a success returns immediately. Variants cover
@@ -633,10 +633,10 @@ export async function exchangeCodeForLongLivedToken(
       const base = { client_id: appId, client_secret: secret, code: cleanCode };
       const post = (fields: Record<string, string>) => async () => {
         const res = await fetch(`${IG_GRAPH_BASE}/oauth/access_token`, {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams(fields),
-          cache: "no-store",
+          cache: 'no-store',
         });
         const body = (await res.json().catch(() => null)) as
           (Record<string, unknown> & GraphErrorBody) | null;
@@ -646,14 +646,41 @@ export async function exchangeCodeForLongLivedToken(
         return body;
       };
       attempts.push(
-        { label: "get_redirect", run: () => graphGet("oauth/access_token", { ...base, redirect_uri: redirectUri }) },
-        { label: "get_redirect_config", run: () => graphGet("oauth/access_token", { ...base, redirect_uri: redirectUri, config_id: creds.configId }) },
-        { label: "post_redirect_grant", run: post({ ...base, redirect_uri: redirectUri, grant_type: "authorization_code" }) },
-        { label: "post_grant", run: post({ ...base, grant_type: "authorization_code" }) },
-        { label: "get_plain", run: () => graphGet("oauth/access_token", base) },
+        {
+          label: 'get_redirect',
+          run: () =>
+            graphGet('oauth/access_token', {
+              ...base,
+              redirect_uri: redirectUri,
+            }),
+        },
+        {
+          label: 'get_redirect_config',
+          run: () =>
+            graphGet('oauth/access_token', {
+              ...base,
+              redirect_uri: redirectUri,
+              config_id: creds.configId,
+            }),
+        },
+        {
+          label: 'post_redirect_grant',
+          run: post({
+            ...base,
+            redirect_uri: redirectUri,
+            grant_type: 'authorization_code',
+          }),
+        },
+        {
+          label: 'post_grant',
+          run: post({ ...base, grant_type: 'authorization_code' }),
+        },
+        { label: 'get_plain', run: () => graphGet('oauth/access_token', base) }
       );
       // Tag secret for proof reuse via closure index below.
-      attempts.slice(-5).forEach((a) => ((a as Attempt & { secret?: string }).secret = secret));
+      attempts
+        .slice(-5)
+        .forEach((a) => ((a as Attempt & { secret?: string }).secret = secret));
     }
   }
 
@@ -662,13 +689,14 @@ export async function exchangeCodeForLongLivedToken(
     try {
       const body = await attempt.run();
       const token =
-        typeof body.access_token === "string" && body.access_token
+        typeof body.access_token === 'string' && body.access_token
           ? body.access_token
           : null;
-      if (!token) throw new InstagramError("no_token");
-      lastWorkingSecret = (attempt as Attempt & { secret?: string }).secret ?? null;
+      if (!token) throw new InstagramError('no_token');
+      lastWorkingSecret =
+        (attempt as Attempt & { secret?: string }).secret ?? null;
       const expiresIn =
-        typeof body.expires_in === "number" && body.expires_in > 0
+        typeof body.expires_in === 'number' && body.expires_in > 0
           ? body.expires_in
           : null;
       return {
@@ -678,20 +706,27 @@ export async function exchangeCodeForLongLivedToken(
           : null,
       };
     } catch (err) {
-      const codeName = err instanceof InstagramError ? err.code : "unknown";
+      const codeName = err instanceof InstagramError ? err.code : 'unknown';
       errors.push(`${attempt.label}:${codeName}`);
       // Code itself invalid/expired: further shapes cannot help.
-      if (/invalid.*code|code.*expired|authorization_code/.test(codeName) && !codeName.includes("grant")) break;
+      if (
+        /invalid.*code|code.*expired|authorization_code/.test(codeName) &&
+        !codeName.includes('grant')
+      )
+        break;
     }
   }
-  console.error("[instagram] token exchange attempts failed:", errors.join(" | "));
+  console.error(
+    '[instagram] token exchange attempts failed:',
+    errors.join(' | ')
+  );
   // A code-used error anywhere means a duplicate callback already
   // exchanged this code; surface it specifically so the callback can
   // resolve to the just-saved connection instead of a failure banner.
   if (errors.some((e) => /36009|authorization_code_has_been_used/.test(e))) {
-    throw new InstagramError("token_code_used");
+    throw new InstagramError('token_code_used');
   }
-  const first = errors[0]?.split(":").slice(1).join(":") ?? "unknown";
+  const first = errors[0]?.split(':').slice(1).join(':') ?? 'unknown';
   throw new InstagramError(`token_${first}`.slice(0, 120));
 }
 
@@ -719,11 +754,11 @@ export async function fetchInstagramProfile(
     seen.add(String(id));
     accounts.push({
       id: String(id),
-      username: typeof username === "string" ? username : null,
+      username: typeof username === 'string' ? username : null,
     });
   };
   const errors: string[] = [];
-  const modes: GraphAuthMode[] = ["param", "bearer", "bearer-proof"];
+  const modes: GraphAuthMode[] = ['param', 'bearer', 'bearer-proof'];
 
   // 1) Documented edge. A graph_1 here must not abort discovery:
   // try each auth variant, then fall through to other sources.
@@ -733,20 +768,22 @@ export async function fetchInstagramProfile(
       let after: string | undefined;
       for (let page = 0; page < 20; page++) {
         const body = await graphGet(
-          "me/assigned_instagram_accounts",
-          { fields: "id,username", ...(after ? { after } : {}) },
+          'me/assigned_instagram_accounts',
+          { fields: 'id,username', ...(after ? { after } : {}) },
           token,
           mode
         );
         const data = Array.isArray(body.data) ? body.data : [];
-        for (const e of data as Record<string, unknown>[]) add(e.id, e.username);
-        const paging = body.paging as { cursors?: { after?: string } } | undefined;
+        for (const e of data as Record<string, unknown>[])
+          add(e.id, e.username);
+        const paging = body.paging as
+          { cursors?: { after?: string } } | undefined;
         const next = paging?.cursors?.after;
         if (!data.length || !next || next === after) break;
         after = next;
       }
     } catch (err) {
-      errors.push(err instanceof InstagramError ? err.code : "unknown");
+      errors.push(err instanceof InstagramError ? err.code : 'unknown');
     }
   }
 
@@ -755,17 +792,26 @@ export async function fetchInstagramProfile(
     for (const mode of modes) {
       if (accounts.length) break;
       try {
-        const me = await graphGet("me", { fields: "client_business_id" }, token, mode);
-        if (me.client_business_id == null) continue;
-        const body = await graphGet(
-          `${encodeURIComponent(String(me.client_business_id))}/instagram_accounts`,
-          { fields: "id,username" },
+        const me = await graphGet(
+          'me',
+          { fields: 'client_business_id' },
           token,
           mode
         );
-        for (const e of (Array.isArray(body.data) ? body.data : []) as Record<string, unknown>[]) add(e.id, e.username);
+        if (me.client_business_id == null) continue;
+        const body = await graphGet(
+          `${encodeURIComponent(String(me.client_business_id))}/instagram_accounts`,
+          { fields: 'id,username' },
+          token,
+          mode
+        );
+        for (const e of (Array.isArray(body.data) ? body.data : []) as Record<
+          string,
+          unknown
+        >[])
+          add(e.id, e.username);
       } catch (err) {
-        errors.push(err instanceof InstagramError ? err.code : "unknown");
+        errors.push(err instanceof InstagramError ? err.code : 'unknown');
       }
     }
   }
@@ -776,43 +822,49 @@ export async function fetchInstagramProfile(
       if (accounts.length) break;
       try {
         const body = await graphGet(
-          "me/accounts",
-          { fields: "instagram_business_account{id,username}" },
+          'me/accounts',
+          { fields: 'instagram_business_account{id,username}' },
           token,
           mode
         );
-        for (const e of (Array.isArray(body.data) ? body.data : []) as Record<string, unknown>[]) {
-          const ig = e.instagram_business_account as Record<string, unknown> | undefined;
+        for (const e of (Array.isArray(body.data) ? body.data : []) as Record<
+          string,
+          unknown
+        >[]) {
+          const ig = e.instagram_business_account as
+            Record<string, unknown> | undefined;
           if (ig) add(ig.id, ig.username);
         }
       } catch (err) {
-        errors.push(err instanceof InstagramError ? err.code : "unknown");
+        errors.push(err instanceof InstagramError ? err.code : 'unknown');
       }
     }
   }
 
   if (!accounts.length) {
-    console.error("[instagram] discovery failed:", errors.join(","));
+    console.error('[instagram] discovery failed:', errors.join(','));
     throw new InstagramError(
-      errors.length ? `discovery_${errors[0]}` : "no_ig_account_shared"
+      errors.length ? `discovery_${errors[0]}` : 'no_ig_account_shared'
     );
   }
   const selected = selectAssignedInstagramAccount(accounts, preferredIgUserId);
-  if (!selected) throw new InstagramError("multiple_ig_accounts");
+  if (!selected) throw new InstagramError('multiple_ig_accounts');
 
   const profile = await graphGet(
     encodeURIComponent(selected.id),
-    { fields: "id,username,profile_picture_url" },
+    { fields: 'id,username,profile_picture_url' },
     token,
-    "param"
+    'param'
   ).catch(() => ({}) as Record<string, unknown>);
   return {
     igUserId: selected.id,
     username:
-      typeof profile.username === "string" ? profile.username : selected.username,
+      typeof profile.username === 'string'
+        ? profile.username
+        : selected.username,
     accountType: null,
     profilePictureUrl:
-      typeof profile.profile_picture_url === "string"
+      typeof profile.profile_picture_url === 'string'
         ? profile.profile_picture_url
         : null,
   };
@@ -831,9 +883,9 @@ export async function subscribeInstagramAccount(
   const body = await graphPostForm(
     `${encodeURIComponent(igUserId)}/subscribed_apps`,
     token,
-    { subscribed_fields: "messages,comments" }
+    { subscribed_fields: 'messages,comments' }
   );
-  if (body.success !== true) throw new InstagramError("subscribe_failed");
+  if (body.success !== true) throw new InstagramError('subscribe_failed');
 }
 
 export async function saveConnection(opts: {
@@ -845,7 +897,7 @@ export async function saveConnection(opts: {
   lastError?: string | null;
 }): Promise<{ issue: InstagramSetupIssue }> {
   const { error } = await admin()
-    .from("ig_accounts")
+    .from('ig_accounts')
     .upsert(
       {
         account_id: opts.accountId,
@@ -856,24 +908,24 @@ export async function saveConnection(opts: {
         profile_picture_url: opts.profile.profilePictureUrl,
         encrypted_access_token: encrypt(opts.token),
         token_expires_at: opts.expiresAt,
-        scopes: INSTAGRAM_SCOPES.join(","),
+        scopes: INSTAGRAM_SCOPES.join(','),
         last_error: opts.lastError ?? null,
         last_synced_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       },
-      { onConflict: "account_id" }
+      { onConflict: 'account_id' }
     );
   if (error) {
-    if (isMissingTable(error)) return { issue: "table" };
+    if (isMissingTable(error)) return { issue: 'table' };
     if (isUniqueViolation(error)) {
       // Same Instagram account already wired to another CRM account.
-      throw new InstagramError("ig_already_connected");
+      throw new InstagramError('ig_already_connected');
     }
     console.error(
-      "[instagram] connection save failed:",
-      error.code ?? "unknown"
+      '[instagram] connection save failed:',
+      error.code ?? 'unknown'
     );
-    throw new InstagramError("save_failed");
+    throw new InstagramError('save_failed');
   }
   return { issue: null };
 }
@@ -881,16 +933,16 @@ export async function saveConnection(opts: {
 export async function deleteConnection(accountId: string): Promise<void> {
   // Rules survive (ig_account_id SET NULL); contacts/conversations/
   // messages cascade with the ig_accounts row.
-  await admin().from("ig_accounts").delete().eq("account_id", accountId);
+  await admin().from('ig_accounts').delete().eq('account_id', accountId);
 }
 
 async function loadAccountRow(accountId: string): Promise<IgAccountRow | null> {
   const { data, error } = await admin()
-    .from("ig_accounts")
+    .from('ig_accounts')
     .select(
-      "id, account_id, ig_user_id, username, account_type, profile_picture_url, encrypted_access_token, token_expires_at, last_synced_at, last_error"
+      'id, account_id, ig_user_id, username, account_type, profile_picture_url, encrypted_access_token, token_expires_at, last_synced_at, last_error'
     )
-    .eq("account_id", accountId)
+    .eq('account_id', accountId)
     .maybeSingle();
   if (error || !data) return null;
   return data as IgAccountRow;
@@ -911,18 +963,22 @@ async function sendPayload(
 ): Promise<string | null> {
   const token = await usableToken(row);
   try {
-    const body = await graphPostJson(`${encodeURIComponent(row.ig_user_id)}/messages`, token, payload);
+    const body = await graphPostJson(
+      `${encodeURIComponent(row.ig_user_id)}/messages`,
+      token,
+      payload
+    );
     await admin()
-      .from("ig_accounts")
+      .from('ig_accounts')
       .update({ last_error: null, last_synced_at: new Date().toISOString() })
-      .eq("id", row.id);
-    return typeof body.message_id === "string" ? body.message_id : null;
+      .eq('id', row.id);
+    return typeof body.message_id === 'string' ? body.message_id : null;
   } catch (err) {
-    const code = err instanceof InstagramError ? err.code : "send_failed";
+    const code = err instanceof InstagramError ? err.code : 'send_failed';
     await admin()
-      .from("ig_accounts")
+      .from('ig_accounts')
       .update({ last_error: code, updated_at: new Date().toISOString() })
-      .eq("id", row.id);
+      .eq('id', row.id);
     throw err instanceof InstagramError ? err : new InstagramError(code);
   }
 }
@@ -954,10 +1010,10 @@ async function upsertContact(
     // Only ever extend the 24h window: a redelivered/out-of-order
     // old DM must not rewind a currently-open window.
     const { data: existing } = await admin()
-      .from("ig_contacts")
-      .select("window_expires_at")
-      .eq("ig_account_id", row.id)
-      .eq("igsid", igsid)
+      .from('ig_contacts')
+      .select('window_expires_at')
+      .eq('ig_account_id', row.id)
+      .eq('igsid', igsid)
       .maybeSingle();
     const newExpiry = windowExpiryFrom(opts.inboundAt);
     const oldExpiry = existing?.window_expires_at as string | undefined;
@@ -967,11 +1023,11 @@ async function upsertContact(
     }
   }
   const { data, error } = await admin()
-    .from("ig_contacts")
-    .upsert(patch, { onConflict: "ig_account_id,igsid" })
-    .select("id, igsid, username, window_expires_at")
+    .from('ig_contacts')
+    .upsert(patch, { onConflict: 'ig_account_id,igsid' })
+    .select('id, igsid, username, window_expires_at')
     .single();
-  if (error || !data) throw new InstagramError("contact_save_failed");
+  if (error || !data) throw new InstagramError('contact_save_failed');
   return data as ContactRow;
 }
 
@@ -985,7 +1041,7 @@ async function upsertConversation(
   contactId: string
 ): Promise<ConversationRow> {
   const { data, error } = await admin()
-    .from("ig_conversations")
+    .from('ig_conversations')
     .upsert(
       {
         account_id: row.account_id,
@@ -993,11 +1049,11 @@ async function upsertConversation(
         ig_contact_id: contactId,
         updated_at: new Date().toISOString(),
       },
-      { onConflict: "ig_contact_id" }
+      { onConflict: 'ig_contact_id' }
     )
-    .select("id, unread_count")
+    .select('id, unread_count')
     .single();
-  if (error || !data) throw new InstagramError("conversation_save_failed");
+  if (error || !data) throw new InstagramError('conversation_save_failed');
   return data as ConversationRow;
 }
 
@@ -1006,14 +1062,14 @@ async function recordMessage(opts: {
   conversationId: string;
   contactId: string;
   mid: string | null;
-  direction: "inbound" | "outbound";
+  direction: 'inbound' | 'outbound';
   senderId: string | null;
   recipientId: string | null;
   body: string | null;
   messageType?: string;
-}): Promise<"inserted" | "duplicate"> {
+}): Promise<'inserted' | 'duplicate'> {
   const { error } = await admin()
-    .from("ig_messages")
+    .from('ig_messages')
     .insert({
       account_id: opts.row.account_id,
       ig_account_id: opts.row.id,
@@ -1024,13 +1080,13 @@ async function recordMessage(opts: {
       sender_id: opts.senderId,
       recipient_id: opts.recipientId,
       body: opts.body,
-      message_type: opts.messageType ?? "text",
+      message_type: opts.messageType ?? 'text',
     });
   if (error) {
-    if (isUniqueViolation(error)) return "duplicate";
-    throw new InstagramError("message_save_failed");
+    if (isUniqueViolation(error)) return 'duplicate';
+    throw new InstagramError('message_save_failed');
   }
-  return "inserted";
+  return 'inserted';
 }
 
 async function touchConversation(
@@ -1044,7 +1100,7 @@ async function touchConversation(
     updated_at: new Date().toISOString(),
   };
   if (unreadCount !== undefined) patch.unread_count = unreadCount;
-  await admin().from("ig_conversations").update(patch).eq("id", conversationId);
+  await admin().from('ig_conversations').update(patch).eq('id', conversationId);
 }
 
 /**
@@ -1058,24 +1114,24 @@ export async function replyToConversation(opts: {
   text: string;
 }): Promise<{ mid: string | null }> {
   const row = await loadAccountRow(opts.accountId);
-  if (!row) throw new InstagramError("not_connected");
+  if (!row) throw new InstagramError('not_connected');
 
   const { data: conv } = await admin()
-    .from("ig_conversations")
-    .select("id, ig_contact_id")
-    .eq("account_id", opts.accountId)
-    .eq("id", opts.conversationId)
+    .from('ig_conversations')
+    .select('id, ig_contact_id')
+    .eq('account_id', opts.accountId)
+    .eq('id', opts.conversationId)
     .maybeSingle();
-  if (!conv) throw new InstagramError("conversation_not_found");
+  if (!conv) throw new InstagramError('conversation_not_found');
   const { data: contact } = await admin()
-    .from("ig_contacts")
-    .select("id, igsid, username, window_expires_at")
-    .eq("id", (conv as { ig_contact_id: string }).ig_contact_id)
+    .from('ig_contacts')
+    .select('id, igsid, username, window_expires_at')
+    .eq('id', (conv as { ig_contact_id: string }).ig_contact_id)
     .maybeSingle();
-  if (!contact) throw new InstagramError("conversation_not_found");
+  if (!contact) throw new InstagramError('conversation_not_found');
   const contactRow = contact as ContactRow;
   if (!isWindowOpen(contactRow.window_expires_at)) {
-    throw new InstagramError("window_closed");
+    throw new InstagramError('window_closed');
   }
 
   const mid = await sendPayload(
@@ -1087,7 +1143,7 @@ export async function replyToConversation(opts: {
     conversationId: opts.conversationId,
     contactId: contactRow.id,
     mid,
-    direction: "outbound",
+    direction: 'outbound',
     senderId: row.ig_user_id,
     recipientId: contactRow.igsid,
     body: opts.text,
@@ -1122,7 +1178,7 @@ export async function createRule(opts: {
 }): Promise<{ rule: IgCommentRule | null; issue: InstagramSetupIssue }> {
   const accountRow = await loadAccountRow(opts.accountId);
   const { data, error } = await admin()
-    .from("ig_comment_rules")
+    .from('ig_comment_rules')
     .insert({
       account_id: opts.accountId,
       ig_account_id: accountRow?.id ?? null,
@@ -1132,8 +1188,8 @@ export async function createRule(opts: {
     .select(RULE_COLUMNS)
     .single();
   if (error || !data) {
-    if (isMissingTable(error)) return { rule: null, issue: "table" };
-    throw new InstagramError("rule_save_failed");
+    if (isMissingTable(error)) return { rule: null, issue: 'table' };
+    throw new InstagramError('rule_save_failed');
   }
   return { rule: toRule(data as RuleRow), issue: null };
 }
@@ -1144,15 +1200,15 @@ export async function updateRule(opts: {
   input: IgCommentRuleInput;
 }): Promise<{ rule: IgCommentRule | null; issue: InstagramSetupIssue }> {
   const { data, error } = await admin()
-    .from("ig_comment_rules")
+    .from('ig_comment_rules')
     .update(ruleColumns(opts.input))
-    .eq("account_id", opts.accountId)
-    .eq("id", opts.ruleId)
+    .eq('account_id', opts.accountId)
+    .eq('id', opts.ruleId)
     .select(RULE_COLUMNS)
     .maybeSingle();
   if (error) {
-    if (isMissingTable(error)) return { rule: null, issue: "table" };
-    throw new InstagramError("rule_save_failed");
+    if (isMissingTable(error)) return { rule: null, issue: 'table' };
+    throw new InstagramError('rule_save_failed');
   }
   return { rule: data ? toRule(data as RuleRow) : null, issue: null };
 }
@@ -1162,25 +1218,25 @@ export async function deleteRule(opts: {
   ruleId: string;
 }): Promise<{ deleted: boolean; issue: InstagramSetupIssue }> {
   const { data, error } = await admin()
-    .from("ig_comment_rules")
+    .from('ig_comment_rules')
     .delete()
-    .eq("account_id", opts.accountId)
-    .eq("id", opts.ruleId)
-    .select("id");
+    .eq('account_id', opts.accountId)
+    .eq('id', opts.ruleId)
+    .select('id');
   if (error) {
-    if (isMissingTable(error)) return { deleted: false, issue: "table" };
-    throw new InstagramError("rule_delete_failed");
+    if (isMissingTable(error)) return { deleted: false, issue: 'table' };
+    throw new InstagramError('rule_delete_failed');
   }
   return { deleted: (data ?? []).length > 0, issue: null };
 }
 
 async function loadActiveRules(accountId: string): Promise<IgCommentRule[]> {
   const { data, error } = await admin()
-    .from("ig_comment_rules")
+    .from('ig_comment_rules')
     .select(RULE_COLUMNS)
-    .eq("account_id", accountId)
-    .eq("is_active", true)
-    .order("created_at", { ascending: true });
+    .eq('account_id', accountId)
+    .eq('is_active', true)
+    .order('created_at', { ascending: true });
   if (error) return [];
   return ((data ?? []) as RuleRow[]).map(toRule);
 }
@@ -1195,17 +1251,17 @@ async function loadAccountRowByIgUserId(
   igUserId: string
 ): Promise<IgAccountRow | null> {
   const { data, error } = await admin()
-    .from("ig_accounts")
+    .from('ig_accounts')
     .select(
-      "id, account_id, ig_user_id, username, account_type, profile_picture_url, encrypted_access_token, token_expires_at, last_synced_at, last_error"
+      'id, account_id, ig_user_id, username, account_type, profile_picture_url, encrypted_access_token, token_expires_at, last_synced_at, last_error'
     )
-    .eq("ig_user_id", igUserId)
+    .eq('ig_user_id', igUserId)
     .maybeSingle();
   if (error) {
     if (!isMissingTable(error)) {
       console.error(
-        "[instagram] webhook account lookup failed:",
-        error.code ?? "unknown"
+        '[instagram] webhook account lookup failed:',
+        error.code ?? 'unknown'
       );
     }
     return null;
@@ -1214,21 +1270,20 @@ async function loadAccountRowByIgUserId(
 }
 
 async function processMessageEvent(
-  event: Extract<IgWebhookEvent, { kind: "message" }>
+  event: Extract<IgWebhookEvent, { kind: 'message' }>
 ): Promise<void> {
   // Echoes are our own sends reflected back — storing or replying to
   // them would loop. Same for anything sent by the business itself.
   if (event.isEcho || event.senderId === event.igUserId) return;
   const row = await loadAccountRowByIgUserId(event.igUserId);
   if (!row) {
-    console.error("[instagram] DM for unconnected ig account; ignored");
+    console.error('[instagram] DM for unconnected ig account; ignored');
     return;
   }
   const rawInbound = event.timestamp ? new Date(event.timestamp) : new Date();
   // Clamp clock-skewed future timestamps so the window can't extend
   // beyond 24h from receipt.
-  const inboundAt =
-    rawInbound.getTime() > Date.now() ? new Date() : rawInbound;
+  const inboundAt = rawInbound.getTime() > Date.now() ? new Date() : rawInbound;
   const contact = await upsertContact(row, event.senderId, { inboundAt });
   const conversation = await upsertConversation(row, contact.id);
   const result = await recordMessage({
@@ -1236,13 +1291,13 @@ async function processMessageEvent(
     conversationId: conversation.id,
     contactId: contact.id,
     mid: event.mid,
-    direction: "inbound",
+    direction: 'inbound',
     senderId: event.senderId,
     recipientId: event.recipientId,
     body: event.text,
     messageType: event.messageType,
   });
-  if (result === "duplicate") return; // redelivery: no double unread
+  if (result === 'duplicate') return; // redelivery: no double unread
   await touchConversation(
     conversation.id,
     event.text ?? `[${event.messageType}]`,
@@ -1254,11 +1309,11 @@ async function processMessageEvent(
 const PRIVATE_REPLY_LIMIT_PER_HOUR = 600;
 
 async function processCommentEvent(
-  event: Extract<IgWebhookEvent, { kind: "comment" }>
+  event: Extract<IgWebhookEvent, { kind: 'comment' }>
 ): Promise<void> {
   const row = await loadAccountRowByIgUserId(event.igUserId);
   if (!row) {
-    console.error("[instagram] comment for unconnected ig account; ignored");
+    console.error('[instagram] comment for unconnected ig account; ignored');
     return;
   }
 
@@ -1266,7 +1321,7 @@ async function processCommentEvent(
   // delivery can ever send the one allowed private reply. A unique
   // violation means redelivery (or an earlier attempt) — stop here.
   const { data: claimed, error: claimError } = await admin()
-    .from("ig_comment_events")
+    .from('ig_comment_events')
     .insert({
       account_id: row.account_id,
       ig_account_id: row.id,
@@ -1275,15 +1330,15 @@ async function processCommentEvent(
       commenter_id: event.commenterId,
       commenter_username: event.commenterUsername,
       comment_text: event.text.slice(0, 1000),
-      status: "received",
+      status: 'received',
     })
-    .select("id")
+    .select('id')
     .single();
   if (claimError || !claimed) {
     if (!isUniqueViolation(claimError)) {
       console.error(
-        "[instagram] comment claim failed:",
-        claimError?.code ?? "unknown"
+        '[instagram] comment claim failed:',
+        claimError?.code ?? 'unknown'
       );
     }
     return;
@@ -1291,14 +1346,14 @@ async function processCommentEvent(
   const eventId = (claimed as { id: string }).id;
   const finish = async (patch: Record<string, unknown>) => {
     await admin()
-      .from("ig_comment_events")
+      .from('ig_comment_events')
       .update({ ...patch, updated_at: new Date().toISOString() })
-      .eq("id", eventId);
+      .eq('id', eventId);
   };
 
   // Never DM ourselves for our own comments/replies.
   if (event.commenterId && event.commenterId === event.igUserId) {
-    await finish({ status: "ignored" });
+    await finish({ status: 'ignored' });
     return;
   }
 
@@ -1308,7 +1363,7 @@ async function processCommentEvent(
     mediaId: event.mediaId,
   });
   if (!rule) {
-    await finish({ status: "no_match" });
+    await finish({ status: 'no_match' });
     return;
   }
 
@@ -1317,7 +1372,7 @@ async function processCommentEvent(
     windowMs: 60 * 60 * 1000,
   });
   if (!limit.success) {
-    await finish({ status: "rate_limited", rule_id: rule.id });
+    await finish({ status: 'rate_limited', rule_id: rule.id });
     return;
   }
 
@@ -1333,9 +1388,9 @@ async function processCommentEvent(
     );
   } catch (err) {
     await finish({
-      status: "failed",
+      status: 'failed',
       rule_id: rule.id,
-      error: err instanceof InstagramError ? err.code : "send_failed",
+      error: err instanceof InstagramError ? err.code : 'send_failed',
     });
     return;
   }
@@ -1352,14 +1407,14 @@ async function processCommentEvent(
         token,
         { message: rule.publicReplyText }
       );
-      publicReplyId = typeof body.id === "string" ? body.id : null;
+      publicReplyId = typeof body.id === 'string' ? body.id : null;
     } catch (err) {
-      note = `public_reply_failed:${err instanceof InstagramError ? err.code : "unknown"}`;
+      note = `public_reply_failed:${err instanceof InstagramError ? err.code : 'unknown'}`;
     }
   }
 
   await finish({
-    status: "sent",
+    status: 'sent',
     rule_id: rule.id,
     private_reply_id: privateReplyId,
     public_reply_id: publicReplyId,
@@ -1379,7 +1434,7 @@ async function processCommentEvent(
         conversationId: conversation.id,
         contactId: contact.id,
         mid: privateReplyId,
-        direction: "outbound",
+        direction: 'outbound',
         senderId: row.ig_user_id,
         recipientId: event.commenterId,
         body: rule.privateDmText,
@@ -1387,8 +1442,8 @@ async function processCommentEvent(
       await touchConversation(conversation.id, rule.privateDmText);
     } catch (err) {
       console.error(
-        "[instagram] private-reply mirror failed:",
-        err instanceof InstagramError ? err.code : "unknown"
+        '[instagram] private-reply mirror failed:',
+        err instanceof InstagramError ? err.code : 'unknown'
       );
     }
   }
@@ -1399,13 +1454,13 @@ export async function processInstagramWebhookEvents(
 ): Promise<void> {
   for (const event of events) {
     try {
-      if (event.kind === "message") await processMessageEvent(event);
+      if (event.kind === 'message') await processMessageEvent(event);
       else await processCommentEvent(event);
     } catch (err) {
       // One bad event must not lose the rest of the batch.
       console.error(
-        "[instagram] webhook event failed:",
-        err instanceof InstagramError ? err.code : "unknown"
+        '[instagram] webhook event failed:',
+        err instanceof InstagramError ? err.code : 'unknown'
       );
     }
   }

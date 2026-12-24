@@ -3236,7 +3236,10 @@
     "checkConnect": "Instagram 계정 연결",
     "statusDone": "완료",
     "statusMissing": "누락",
-    "statusManual": "직접 확인"
+    "statusManual": "직접 확인",
+    "setupPending": "Instagram 설정이 대기 중입니다. ZenTechDev에서 계정을 연결해 드립니다.",
+    "zendevTools": "ZenDev 도구",
+    "zendevToolsDesc": "팀 전용 — Instagram 연결/재연결/연결 해제."
   },
   "ZenDev": {
     "title": "ZenDev",
@@ -3267,6 +3270,8 @@
     "locking": "잠그는 중…",
     "lockError": "잠그지 못했습니다. 다시 시도해 주세요.",
     "showPassword": "비밀번호 표시",
-    "hidePassword": "비밀번호 숨기기"
+    "hidePassword": "비밀번호 숨기기",
+    "instagram": "Instagram 설정",
+    "instagramDesc": "이 계정의 Instagram 연결/재연결/연결 해제를 관리합니다. 팀 전용."
   }
 }

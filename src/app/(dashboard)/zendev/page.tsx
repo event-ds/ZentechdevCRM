@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Camera,
   KeyRound,
   Loader2,
   Lock,
@@ -52,9 +53,15 @@ type GateStatus = 'checking' | 'locked' | 'unlocked';
 /** Only same-app paths may be honoured as a post-unlock destination. */
 function safeNext(raw: string | null): string | null {
   if (!raw) return null;
-  if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\') || /[\u0000-\u001f\u007f]/.test(raw)) return null;
+  if (
+    !raw.startsWith('/') ||
+    raw.startsWith('//') ||
+    raw.startsWith('/\\') ||
+    /[\u0000-\u001f\u007f]/.test(raw)
+  )
+    return null;
   // Never bounce back onto the hub itself (redirect loop).
-  if (raw === '/zendev/api-keys') return raw;
+  if (raw === '/zendev/api-keys' || raw === '/zendev/instagram') return raw;
   if (
     raw === '/zendev' ||
     raw.startsWith('/zendev/') ||
@@ -86,6 +93,12 @@ const TOOL_LINKS: HubLink[] = [
 // API keys live only here behind the ZenDev lock (removed from client
 // Settings); Templates is still a Settings section.
 const ADVANCED_LINKS: HubLink[] = [
+  {
+    href: '/zendev/instagram',
+    labelKey: 'instagram',
+    descKey: 'instagramDesc',
+    icon: Camera,
+  },
   {
     href: '/zendev/api-keys',
     labelKey: 'apiKeys',
