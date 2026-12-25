@@ -24,6 +24,7 @@
  */
 
 import { normalizePlanTier, type PlanTier } from '@/lib/plan-gate';
+import { diagnoseError } from './health';
 
 export type HelpLang = 'en' | 'hinglish';
 
@@ -568,14 +569,17 @@ export const HELP_KNOWLEDGE: HelpEntry[] = [
     'Use search at the top of Inbox/Contacts to find a customer by name or number, and All/Unread chips in the inbox to see only chats waiting for a reply. Tags on contacts filter audiences for broadcasts and pipeline views.',
     'Inbox/Contacts ke upar search se customer ko naam ya number se dhoondo, aur inbox ke All/Unread chips se sirf reply-waiting chats dekho. Contacts par tags broadcast audience aur pipeline views filter karte hain.'),
   e('duke-commands','Duke commands',['command','duke can','what can you do','tum kya kar sakte','action','khud karo','mere liye karo'],
-    'I can act from this chat: "Open Instagram", "Search contact Rahul", "Create contact Rahul 9876543210", "Create deal Wedding booking 15999", "Create broadcast draft Diwali offer", "Create automation draft Welcome reply", "Assign this chat to me", "Resolve this chat", or ask "What is on my screen?". I always ask Confirm before creating, assigning or resolving, and I never send broadcasts or delete anything from chat.',
-    'Main is chat se kaam kar sakta hoon: "Instagram kholo", "Search contact Rahul", "Create contact Rahul 9876543210", "Create deal Wedding booking 15999", "Broadcast draft banao Diwali offer", "Automation draft banao Welcome reply", "Ye chat mujhe assign karo", "Chat resolve karo", ya poochho "Screen par kya hai?". Create/assign/resolve se pehle main hamesha Confirm poochhta hoon, aur chat se broadcast bhejna ya delete kabhi nahi karta.'),
+    'Say "full check karo" for a full system scan, "fix karo" to diagnose the screen error, "ticket banao" to escalate. I can act from this chat: "Open Instagram", "Search contact Rahul", "Create contact Rahul 9876543210", "Create deal Wedding booking 15999", "Create broadcast draft Diwali offer", "Create automation draft Welcome reply", "Assign this chat to me", "Resolve this chat", or ask "What is on my screen?". I always ask Confirm before creating, assigning or resolving, and I never send broadcasts or delete anything from chat.',
+    '"full check karo" bolo poore system scan ke liye, "fix karo" screen error diagnose karne ke liye, "ticket banao" escalate karne ke liye. Main is chat se kaam kar sakta hoon: "Instagram kholo", "Search contact Rahul", "Create contact Rahul 9876543210", "Create deal Wedding booking 15999", "Broadcast draft banao Diwali offer", "Automation draft banao Welcome reply", "Ye chat mujhe assign karo", "Chat resolve karo", ya poochho "Screen par kya hai?". Create/assign/resolve se pehle main hamesha Confirm poochhta hoon, aur chat se broadcast bhejna ya delete kabhi nahi karta.'),
   e('screen-error','Error on screen',['error dikh','screen error','ye error','problem aa','issue aa','kuch galat','something wrong','failed dikh'],
     'Tell me the exact error text on screen (or ask "What is on my screen?" — I can see visible errors and counts on your current page). Common fixes: refresh once, check you are on the right tab, and check the 24-hour WhatsApp window for message failures. If it stays, tap Not solved and I will ticket it with the screen details for the team.',
     'Screen par jo exact error likha hai wo batao (ya poochho "Screen par kya hai?" — main aapke current page ke visible errors aur counts dekh sakta hoon). Aam fix: ek baar refresh, sahi tab check karo, aur message fail ho to 24-ghante WhatsApp window dekho. Phir bhi rahe to Not solved tap karo, main screen details ke saath team ko ticket bana dunga.'),
-  e('failed-message','Failed message',['message failed','failed message','message nahi gaya','send fail','delivery fail','red tick','message atka'],
+  e('failed-message','Failed message',['message failed','failed message','msg failed','message fail','msg fail','why failed','failed why','not delivered','undelivered','message nahi gaya','send fail','delivery fail','red tick','message atka','fail kyun','kyun fail'],
     'A failed WhatsApp message usually means: the 24-hour window closed (use an approved template), the number is not on WhatsApp, the customer opted out, or the business number is restricted. Open the chat and read the failure note under the message. Do not keep resending — that can hurt the number. If many messages fail together, ticket it here immediately.',
     'Failed WhatsApp message ka matlab aam taur par: 24-ghante window band (approved template use karo), number WhatsApp par nahi hai, customer ne opt-out kiya, ya business number restricted hai. Chat khol kar message ke neeche failure note padho. Baar-baar resend mat karo — number ko nuksaan ho sakta hai. Bahut messages ek saath fail hon to yahin turant ticket karo.'),
+  e('business-account-locked','Business account locked',['business account locked','account locked','locked account','waba locked','number locked','account restricted','restricted account','131031'],
+    'The message failed because Meta has locked the WhatsApp Business Account (WABA) — outbound messages are blocked by Meta, this is not a CRM or internet problem. Incoming messages can still arrive, but nothing can be sent from this number until Meta unlocks it or ZenTechDev moves you to a clean business account/number. Do not keep resending. Tap Not solved and I will ticket this to ZenTechDev immediately with the screen error — unlocking/appeal or switching the account is done by the ZenTechDev team, not from CRM settings.',
+    'Message isliye fail hua kyunki Meta ne WhatsApp Business Account (WABA) lock kar diya hai — outbound messages Meta ne block kiye hain, ye CRM ya internet ki problem nahi hai. Incoming messages aa sakte hain, lekin is number se kuch bheja nahi ja sakta jab tak Meta unlock na kare ya ZenTechDev aapko clean business account/number par na le jaaye. Baar-baar resend mat karo. Not solved tap karo, main screen error ke saath ZenTechDev ko turant ticket bana dunga — unlock/appeal ya account switch ZenTechDev team karti hai, CRM settings se nahi hota.'),
   e('assign-resolve','Assign / resolve chat',['assign','resolve','chat band','unassigned','kis ko du','agent assign'],
     'In a chat, use Assign to give it to a teammate (or tell me "Assign this chat to me") so two people do not reply together. When the customer is handled, mark Resolved (or tell me "Resolve this chat"); a new customer message reopens it automatically. Unassigned chats on the Dashboard need an owner first.',
     'Chat mein Assign se use teammate ko do (ya mujhe bolo "Ye chat mujhe assign karo") taaki do log ek saath reply na karein. Customer handle ho jaye to Resolved mark karo (ya bolo "Chat resolve karo"); naya customer message use khud reopen kar dega. Dashboard par Unassigned chats ko pehle owner chahiye.'),
@@ -594,6 +598,34 @@ export const HELP_KNOWLEDGE: HelpEntry[] = [
   e('ads-roi','Meta Ads / ROI',['meta ads','roi','ad spend','ads dashboard','lead source','campaign result'],
     'The Meta Ads tab shows ad spend, leads and cost per lead (read-only), and on Plan 3 the ROI dashboard combines WhatsApp, Instagram, Meta Ads, website and other lead sources in one view. Connecting/reconnecting the ad account is done by ZenTechDev — if it shows disconnected or zero while ads are running, ticket it here.',
     'Meta Ads tab ad spend, leads aur cost per lead dikhata hai (read-only), aur Plan 3 par ROI dashboard WhatsApp, Instagram, Meta Ads, website aur baaki lead sources ek view mein jodta hai. Ad account connect/reconnect ZenTechDev karta hai — disconnected ya zero dikhe jabki ads chal rahe hon, to yahin ticket karo.', 3),
+  e('agents-page','AI Agents page',['agents','ai agents','agent page','bot settings','knowledge base','ai training','ai sikhao'],
+    'Agents is where the AI assistant behaviour is reviewed: what it answers, its knowledge, handover rules and usage. The actual AI/API setup is managed by ZenTechDev in locked ZenDev — if the AI answers wrong, give me the exact wrong reply and correct wording, say "ticket banao", and the team retrains it. Test after every change from another phone.',
+    'Agents mein AI assistant ka behaviour review hota hai: kya jawab deta hai, uski knowledge, handover rules aur usage. Asli AI/API setup ZenTechDev locked ZenDev mein manage karta hai — AI galat jawab de to exact galat reply aur sahi wording mujhe batao, "ticket banao" bolo, team retrain kar degi. Har change ke baad dusre phone se test karo.'),
+  e('flows','Flows',['flow','flows','chatbot flow','menu flow','button flow','flow runs','flow band'],
+    'Flows are step-by-step chat journeys (welcome menu → buttons → collect details → book). A flow only runs when it is active and its trigger matches; check Flows → Runs to see where people drop. I can draft one ("Create automation draft Welcome reply" — inactive), you/ZenTechDev add steps and switch it on. Say "full check karo" and I will report active vs total.',
+    'Flows step-by-step chat journeys hain (welcome menu → buttons → details → booking). Flow tabhi chalta hai jab active ho aur trigger match kare; Flows → Runs mein dekho log kahan rukte hain. Main draft bana sakta hoon ("Automation draft banao Welcome reply" — inactive), steps aap/ZenTechDev jod kar on karte ho. "full check karo" bolo, main active vs total bata dunga.'),
+  e('automations','Automations',['automation','automations','keyword reply','auto tag','trigger','automation logs','rule band'],
+    'Automations react to events: keyword in a message, new contact, tag added, deal stage changed — then reply, tag, assign or notify. Only active automations run; check Automations → Logs for failures. I draft inactive ones on command; never switch on an automation you have not read end-to-end.',
+    'Automations events par react karte hain: message mein keyword, naya contact, tag laga, deal stage badla — phir reply, tag, assign ya notify. Sirf active automations chalte hain; Automations → Logs mein failures dekho. Main command par inactive draft bana deta hoon; jo automation poora padha nahi, use on kabhi mat karo.'),
+  e('quick-replies','Quick replies',['quick reply','quick replies','canned','ready reply','shortcut reply'],
+    'Quick replies are saved ready-made answers (price list, location, timings) you insert in one tap inside a chat — faster and consistent. Keep them short and updated; an old price in a quick reply is the most common mistake.',
+    'Quick replies saved ready-made jawab hain (price list, location, timings) jo chat mein ek tap mein lag jaate hain — tez aur consistent. Inhe chhota aur updated rakho; quick reply mein purana price sabse aam galti hai.'),
+  e('studio-tabs','Studio OS tabs',['studio tabs','quotations tab','payments tab','dates tab','follow-ups tab','leads tab','reviews tab','events tab','roi tab','client portal link'],
+    'Studio OS (Plan 3) tabs: Quotations (build/send, client portal link button on each quote), Payments (advance/balance/due), Dates (holds with expiry), Follow-ups (autopilot sequences), Leads (score/hot alerts), Reviews (ask + referral), Events (ops checklist), ROI (all channels: WhatsApp, Instagram, Meta Ads, website). Public portal/quote links stop working if the account drops below Plan 3.',
+    'Studio OS (Plan 3) tabs: Quotations (banao/bhejo, har quote par client portal link button), Payments (advance/balance/due), Dates (expiry ke saath holds), Follow-ups (autopilot sequences), Leads (score/hot alerts), Reviews (maango + referral), Events (ops checklist), ROI (saare channels: WhatsApp, Instagram, Meta Ads, website). Account Plan 3 se neeche gaya to public portal/quote links band ho jaate hain.', 3),
+  e('api-keys','API keys & integrations',['api','api key','integration','webhook','zapier','website connect','crm connect'],
+    'API keys and integrations live only in the locked ZenDev area — ZenTechDev connects and manages APIs for every client account, they are never in Settings. Need a website/form/other tool connected? Tell me what and where leads should land, say "ticket banao", and the team wires it. Never paste an API key in chat.',
+    'API keys aur integrations sirf locked ZenDev area mein hain — har client account ki APIs ZenTechDev connect aur manage karta hai, Settings mein kabhi nahi. Website/form/kisi tool ko jodna hai? Batao kya hai aur leads kahan aane chahiye, "ticket banao" bolo, team jod degi. API key chat mein kabhi paste mat karo.'),
+  e('team-invite','Team invite & roles',['invite','invitation','team add','staff add','member add','role change','employee'],
+    'Invite teammates from Settings with their own login and role (owner/admin/agent/viewer). Never share one password. When someone leaves, remove their access the same day. Assign chats to named teammates from the inbox or tell me "Assign this chat to <name>".',
+    'Teammates ko Settings se apne login aur role ke saath invite karo (owner/admin/agent/viewer). Ek password share kabhi mat karo. Koi chala jaaye to usi din access hata do. Chats inbox se assign karo ya mujhe bolo "Ye chat <naam> ko assign karo".'),
+  e('media-files','Media & files',['photo bhejo','image send','pdf bhejo','document send','media','file send','catalogue bhejo'],
+    'In a chat you can send photos, PDFs and documents with the attachment button; keep files small so they deliver fast on weak networks. For price lists/catalogues, a template with a document header works outside the 24-hour window too — ZenTechDev sets that template up.',
+    'Chat mein attachment button se photo, PDF aur document bhej sakte ho; file chhoti rakho taaki kamzor network par bhi jaldi jaaye. Price list/catalogue ke liye document-header template 24-ghante window ke bahar bhi kaam karta hai — wo template ZenTechDev set up karta hai.'),
+  e('health-check','Full system check',['full check','system check','sab check','kya chal raha','health','status batao','channel status','funnel status'],
+    'Say "full check karo" and I scan every channel (WhatsApp, Instagram, Meta Ads), the funnel (contacts, open deals, follow-ups due) and every element (AI, automations, flows, broadcasts, notifications, tickets) — running, attention, blocked or not set up, each with the solution and the exact command to say next. "WhatsApp status" checks one channel.',
+    '"full check karo" bolo aur main har channel (WhatsApp, Instagram, Meta Ads), funnel (contacts, open deals, follow-ups due) aur har element (AI, automations, flows, broadcasts, notifications, tickets) scan kar dunga — chal raha hai, dhyaan chahiye, blocked hai ya setup nahi, har ek ke solution aur agle command ke saath. "WhatsApp status" ek channel check karta hai.'),
+
 ];
 
 const HINGLISH_MARKERS = [
@@ -775,6 +807,25 @@ export function answerHelp(
       bestScore = s;
       best = entry;
     }
+  }
+
+  // Direct screen diagnosis: if a visible error is captured and the
+  // question is about failure/screen, answer from the exact error —
+  // never fall through to the unsure fallback.
+  const scrErr = (opts.screen?.errors ?? []).join(' | ');
+  const asksFailure = /fail|not delivered|undelivered|error|screen|kyun|why|nahi gaya|locked/i.test(question);
+  if (scrErr && asksFailure) {
+    const lockedHit = /business account (has been )?locked|account locked|131031/i.test(scrErr);
+    const entry = HELP_KNOWLEDGE.find((x) => x.id === (lockedHit ? 'business-account-locked' : 'failed-message'))!;
+    const diag = diagnoseError(scrErr, lang);
+    const cite = lang === 'hinglish'
+      ? `Aap ${opts.screen!.page} par ho aur screen par saaf dikh raha hai: "${opts.screen!.errors[0]}". `
+      : `You are on ${opts.screen!.page} and I can see it on your screen: "${opts.screen!.errors[0]}". `;
+    return {
+      answer: cite + (diag ? `${diag.cause} ${diag.solution}` : entry.answer[lang]),
+      lang, plan, confidence: 0.95, matchedId: entry.id, escalate: false,
+      escalationUrl: escalationUrl(question, lang), source: 'local',
+    };
   }
 
   // Normalise: a single strong phrase (4) or two keyword hits (4)

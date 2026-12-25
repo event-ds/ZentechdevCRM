@@ -14,11 +14,19 @@ export type HelpAction =
   | { type: 'create_automation_draft'; name: string }
   | { type: 'assign_conversation'; assignee: string }
   | { type: 'resolve_conversation' }
-  | { type: 'screen_status' };
+  | { type: 'screen_status' }
+  | { type: 'health_check'; scope?: string }
+  | { type: 'fix_issue' }
+  | { type: 'create_ticket' }
+  | { type: 'send_message'; text: string }
+  | { type: 'delete_contact'; query: string }
+  | { type: 'mark_notifications_read' };
 
 export const CONFIRM_REQUIRED = new Set([
   'create_contact', 'create_deal', 'create_broadcast_draft',
   'create_automation_draft', 'assign_conversation', 'resolve_conversation',
+  // Sending and deleting ALWAYS need an explicit Confirm tap.
+  'send_message', 'delete_contact',
 ]);
 
 const PAGES: [RegExp, string, string][] = [
@@ -44,6 +52,28 @@ export function parseHelpCommand(raw: string): HelpAction | null {
 
   if (/^(what('s| is) on (my )?screen|screen (par|pe) kya|ye (error|problem) kya|is error|screen status|kya dikh raha)/.test(low))
     return { type: 'screen_status' };
+
+  // Full-power health: every channel/funnel/element running or not.
+  if (/(full check|sab check|system (check|status)|health check|kya chal raha|kya chal rha|funnel check|channel check|status batao|report do)/.test(low)) {
+    const scope = /whatsapp/.test(low) ? 'whatsapp' : /instagram|insta/.test(low) ? 'instagram'
+      : /ads/.test(low) ? 'meta-ads' : /funnel|lead|deal/.test(low) ? 'funnel' : undefined;
+    return { type: 'health_check', scope };
+  }
+  if (/^(fix|solve|theek|thik|sahi) (karo|kar do|it|this|ye)|^(fix it|solve it|ise theek karo)/.test(low))
+    return { type: 'fix_issue' };
+  if (/(ticket banao|ticket create|support ticket|team ko bolo|escalate karo)/.test(low))
+    return { type: 'create_ticket' };
+  if (/(notifications? (read|clear)|notification padh|saaf karo notification)/.test(low))
+    return { type: 'mark_notifications_read' };
+
+  // Send message in the OPEN chat — confirm-required, never auto.
+  const sm = text.match(/^(?:send|bhejo|bhej do|message bhejo|msg bhejo)\s*[:\-]?\s+(.+)$/i);
+  if (sm && !/broadcast/i.test(low)) return { type: 'send_message', text: clean(sm[1]) };
+
+  // Delete contact — confirm-required, exact single match only.
+  const dm = text.match(/^(?:delete|hatao|hata do|remove)\s+(?:contact\s+)?(.+)$/i);
+  if (dm && /(delete|hata|remove)/.test(low) && !/broadcast|automation|deal/.test(low))
+    return { type: 'delete_contact', query: clean(dm[1]) };
 
   // Create contact: "create contact Rahul 9876543210" / "contact banao Rahul 98..."
   let m = text.match(/(?:create|add|new|banao|bana do|jodo)\s+(?:a\s+)?contact\s+(.+?)\s+(\+?[\d\s-]{10,15})$/i)
@@ -94,5 +124,11 @@ export function describeAction(a: HelpAction, lang: 'en' | 'hinglish'): string {
     case 'assign_conversation': return h ? `Ye chat ${a.assignee} ko assign karu?` : `Assign this chat to ${a.assignee}?`;
     case 'resolve_conversation': return h ? 'Ye chat resolved mark karu?' : 'Mark this chat resolved?';
     case 'screen_status': return h ? 'Screen check kar raha hoon…' : 'Checking your screen…';
+    case 'health_check': return h ? 'Poora system check kar raha hoon — har channel, funnel aur element…' : 'Running a full system check — every channel, funnel stage and element…';
+    case 'fix_issue': return h ? 'Problem dhoondh kar fix bata raha hoon…' : 'Diagnosing the issue and the fix…';
+    case 'create_ticket': return h ? 'Support ticket bana raha hoon…' : 'Creating a support ticket…';
+    case 'send_message': return h ? `Ye message is chat mein bhejun? "${a.text}"` : `Send this message in this chat? "${a.text}"`;
+    case 'delete_contact': return h ? `Contact "${a.query}" hamesha ke liye delete karu? Ye wapas nahi aayega.` : `Permanently delete contact "${a.query}"? This cannot be undone.`;
+    case 'mark_notifications_read': return h ? 'Saari notifications read mark kar raha hoon…' : 'Marking all notifications read…';
   }
 }

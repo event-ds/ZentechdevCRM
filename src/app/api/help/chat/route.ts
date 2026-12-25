@@ -99,10 +99,16 @@ export async function POST(request: NextRequest) {
   if (!message) {
     return NextResponse.json({ error: 'message is required' }, { status: 400 });
   }
+  // Answer in the question's language: a clear English question gets
+  // English even if the UI toggle sits on Hinglish (and vice versa);
+  // the toggle only decides short/ambiguous questions.
+  const detected = detectLang(message);
   const lang: HelpLang =
-    body.lang === 'hinglish' || body.lang === 'en'
-      ? body.lang
-      : detectLang(message);
+    message.trim().split(/\s+/).length >= 4
+      ? detected
+      : body.lang === 'hinglish' || body.lang === 'en'
+        ? body.lang
+        : detected;
 
   // Authoritative plan from accounts.plan_tier (default 1).
   let plan = normalizePlanTier(body.plan ?? 1);

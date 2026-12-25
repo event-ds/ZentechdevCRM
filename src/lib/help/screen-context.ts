@@ -67,15 +67,46 @@ function texts(selector: string, limit: number, maxLen = 120): string[] {
 }
 
 /** Collect safe screen context. Excludes Duke's own panel. */
+const ERROR_RE =
+  /not delivered|undelivered|business account (has been )?locked|account locked|restricted|message failed|failed to|delivery fail|error|unable to|invalid|denied|disconnected|opted out|24.hour window/i;
+
+function scanVisibleErrors(): string[] {
+  if (typeof document === 'undefined') return [];
+  const found: string[] = [];
+  // Tagged error notes first (e.g. failed-message reason under a bubble),
+  // then alert/toast regions, then any short visible line matching an
+  // error pattern — the failure note is a plain <p>, not role=alert.
+  const push = (t: string) => {
+    const clean = redactText(t);
+    if (clean && clean.length <= 240 && !found.includes(clean)) found.push(clean);
+  };
+  texts('[data-duke-error]', 6, 240).forEach(push);
+  texts('[role="alert"],[data-sonner-toast],[aria-live="assertive"]', 6, 240)
+    .filter((t) => ERROR_RE.test(t)).forEach(push);
+  if (found.length < 6) {
+    document.querySelectorAll('p,span,div,li').forEach((el) => {
+      if (found.length >= 6 || el.children.length > 0 || !visible(el)) return;
+      if (el.closest('input,textarea,select,[data-duke-ignore]')) return;
+      const t = (el as HTMLElement).innerText ?? '';
+      if (t.length >= 8 && t.length <= 240 && ERROR_RE.test(t)) push(t);
+    });
+  }
+  return found.slice(0, 6);
+}
+
 export function collectScreenContext(path: string, plan?: number): ScreenContext {
-  const errors = texts('[role="alert"],[data-sonner-toast],[aria-live="assertive"]', 6, 240)
-    .filter((t) => /error|fail|unable|invalid|denied|locked|not |nahi|galat/i.test(t));
+  const errors = scanVisibleErrors();
   const headings = texts('h1,h2,[role="heading"]', 8);
   const actions = texts('button,a[href]', 18, 60)
     .filter((t) => !/^(open chat|close chat|send question)$/i.test(t));
-  const bodyText = typeof document !== 'undefined'
-    ? redactText(document.body?.innerText ?? '')
-    : '';
+  let rawBody = typeof document !== 'undefined' ? (document.body?.innerText ?? '') : '';
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('[data-duke-ignore]').forEach((el) => {
+      const t = (el as HTMLElement).innerText;
+      if (t) rawBody = rawBody.replace(t, ' ');
+    });
+  }
+  const bodyText = redactText(rawBody);
   const counts = Array.from(bodyText.matchAll(
     /(\d[\d,]*)\s+(unread|waiting|unassigned|new conversations?|contacts?|deals?|leads?|failed|resolved|notifications?)/gi
   )).slice(0, 8).map((m) => `${m[1]} ${m[2].toLowerCase()}`);
@@ -84,7 +115,7 @@ export function collectScreenContext(path: string, plan?: number): ScreenContext
     page: pageName(path),
     plan,
     headings, actions, errors, counts,
-    visibleText: bodyText.slice(0, 1800),
+    visibleText: [...errors, bodyText.slice(-1400)].join(' | ').slice(0, 1800),
   };
 }
 

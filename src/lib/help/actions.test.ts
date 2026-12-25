@@ -51,3 +51,20 @@ describe('screen context safety', () => {
     expect(a.answer).toContain('1 Failed message');
   });
 });
+
+describe('Duke screen-error diagnosis (screenshot regression)', () => {
+  const screen = { path: '/inbox', page: 'WhatsApp Inbox', headings: [], actions: [], errors: ['Not delivered: Business Account locked — Business account has been locked.'], counts: [], visibleText: '' };
+  it('answers why msg failed directly in English, no unsure fallback', () => {
+    const a = answerHelp('Why the msg failed on the screen', { lang: 'en', screen });
+    expect(a.escalate).toBe(false);
+    expect(a.matchedId).toBe('business-account-locked');
+    expect(a.lang).toBe('en');
+    expect(a.answer).toContain('Business Account locked');
+    expect(a.answer).not.toMatch(/not fully sure|sure nahi/i);
+  });
+  it('matches msg failed even without screen context', () => {
+    const a = answerHelp('Why the msg failed', {});
+    expect(a.escalate).toBe(false);
+    expect(a.matchedId).toBe('failed-message');
+  });
+});

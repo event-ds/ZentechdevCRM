@@ -36,6 +36,7 @@ import {
   type HelpLang,
 } from '@/lib/help/knowledge';
 import { collectScreenContext, screenSummary } from '@/lib/help/screen-context';
+import { diagnoseError } from '@/lib/help/health';
 import {
   parseHelpCommand, describeAction, CONFIRM_REQUIRED, type HelpAction,
 } from '@/lib/help/actions';
@@ -322,6 +323,63 @@ export function HelpChatbot() {
             .update({ assigned_agent_id: agentId }).eq('id', convId);
           if (error) throw error;
           return h ? `Ho gaya — chat ${a.assignee} ko assign ho gayi.` : `Done — chat assigned to ${a.assignee}.`;
+        }
+        if (a.type === 'health_check' || a.type === 'fix_issue') {
+          const ctx = collectScreenContext(pathname ?? '/dashboard', plan);
+          const parts: string[] = [];
+          if (a.type === 'fix_issue' && ctx.errors.length) {
+            const d = diagnoseError(ctx.errors[0], qLang);
+            parts.push((h ? `Screen error: "${ctx.errors[0]}"` : `Screen error: "${ctx.errors[0]}"`) +
+              (d ? `\n${d.cause}\n→ ${d.solution}` : ''));
+          }
+          try {
+            const res = await fetch(`/api/help/health?lang=${qLang}${a.type === 'health_check' && a.scope ? `&scope=${a.scope}` : ''}`);
+            if (!res.ok) throw new Error(`health ${res.status}`);
+            const data = (await res.json()) as { report?: string };
+            if (data.report) parts.push(data.report);
+          } catch {
+            parts.push(h ? 'Live system check abhi nahi ho paaya — screen summary: ' + (screenSummary(ctx, qLang) || ctx.page)
+                         : 'Live system check could not run just now — screen summary: ' + (screenSummary(ctx, qLang) || ctx.page));
+          }
+          if (a.type === 'fix_issue' && !ctx.errors.length)
+            parts.push(h ? 'Screen par koi error nahi dikha. Upar wale ⚠️/⛔ items hi fix karne wale hain — bolo "ticket banao" to main team ko bhej dunga.'
+                         : 'No error visible on screen. The ⚠️/⛔ items above are what to fix — say "ticket banao" and I will escalate to the team.');
+          return parts.filter(Boolean).join('\n\n');
+        }
+        if (a.type === 'create_ticket') {
+          const ctx = collectScreenContext(pathname ?? '/dashboard', plan);
+          const res = await fetch('/api/help/tickets', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: ctx.errors[0] ? `Screen error: ${ctx.errors[0]}` : 'User asked Duke to create a support ticket', plan, lang: qLang, screen: ctx }),
+          });
+          if (!res.ok) throw new Error(`ticket ${res.status}`);
+          return h ? 'Ho gaya — support ticket ban gaya, ZenTechDev team screen error ke saath dekh legi.' : 'Done — support ticket created; the ZenTechDev team will pick it up with the screen error attached.';
+        }
+        if (a.type === 'send_message') {
+          const convId = new URLSearchParams(window.location.search).get('c');
+          if (!convId) return h ? 'Pehle WhatsApp Inbox mein wo chat kholo jisme bhejna hai, phir bolo.' : 'Open the chat in WhatsApp Inbox first, then tell me to send.';
+          const res = await fetch('/api/whatsapp/send', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ conversation_id: convId, message_type: 'text', content_text: a.text }),
+          });
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          if (!res.ok) return h ? `Message nahi gaya (${data.error ?? res.status}). Screen par wajah dekho — "full check karo" bolo to main diagnose kar dunga.` : `Message not sent (${data.error ?? res.status}). Say "full check" and I will diagnose why.`;
+          return h ? 'Ho gaya — message bhej diya.' : 'Done — message sent.';
+        }
+        if (a.type === 'delete_contact') {
+          const { data: found } = await supabase.from('contacts')
+            .select('id, name, phone').or(`name.ilike.%${a.query}%,phone.ilike.%${a.query}%`).limit(2);
+          if (!found?.length) return h ? `"${a.query}" contact nahi mila, kuch delete nahi kiya.` : `No contact "${a.query}" found — nothing deleted.`;
+          if (found.length > 1) return h ? 'Ek se zyada contact mile — exact naam/number bolo, main guess karke delete nahi karunga.' : 'More than one contact matched — give the exact name/number; I will not guess-delete.';
+          const { error } = await supabase.from('contacts').delete().eq('id', found[0].id);
+          if (error) throw error;
+          return h ? `Ho gaya — contact ${found[0].name} delete ho gaya.` : `Done — contact ${found[0].name} deleted.`;
+        }
+        if (a.type === 'mark_notifications_read') {
+          const { error } = await supabase.from('notifications')
+            .update({ is_read: true }).eq('account_id', accountId).eq('is_read', false);
+          if (error) throw error;
+          return h ? 'Ho gaya — saari notifications read mark ho gayi.' : 'Done — all notifications marked read.';
         }
         return h ? 'Ye command samajh nahi aaya.' : 'I did not understand that command.';
       } catch (err) {
