@@ -5,7 +5,8 @@ import { Sparkles } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 
 import { buttonVariants } from '@/components/ui/button'
-import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarBadge, AvatarFallback } from '@/components/ui/avatar'
+import { AccountAvatar } from '@/components/account-avatar'
 import {
   Card,
   CardAction,
@@ -18,7 +19,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { DashboardOverview } from '@/lib/dashboard/overview'
 import { derivePresence, type PresenceStatus } from '@/lib/presence'
 import { cn } from '@/lib/utils'
-import { initialsOf } from './initials'
 import { Skeleton } from './skeleton'
 import { useFormatDuration } from './use-format-duration'
 
@@ -59,11 +59,13 @@ export function TeamCard({ data, now }: { data: DashboardOverview | null; now: n
               const name = m.name || t('teammate')
               return (
                 <li key={m.userId} className="flex items-center gap-3 rounded-xl px-2 py-2.5">
-                  <Avatar className="size-11 ring-2 ring-brand-bronze/40">
-                    {m.avatarUrl ? <AvatarImage src={m.avatarUrl} alt="" /> : null}
-                    <AvatarFallback className="text-xs">{initialsOf(name)}</AvatarFallback>
+                  <AccountAvatar
+                    className="size-11 ring-2 ring-brand-bronze/40"
+                    src={m.avatarUrl}
+                    alt={name}
+                  >
                     <AvatarBadge className={PRESENCE_CLASS[presence]} />
-                  </Avatar>
+                  </AccountAvatar>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-foreground">{name}</p>
                     <p className="truncate text-xs text-muted-foreground tabular-nums">
@@ -122,11 +124,9 @@ export function TeamCard({ data, now }: { data: DashboardOverview | null; now: n
                   <TableRow key={m.userId}>
                     <TableCell>
                       <div className="flex min-w-0 items-center gap-2">
-                        <Avatar size="sm">
-                          {m.avatarUrl ? <AvatarImage src={m.avatarUrl} alt="" /> : null}
-                          <AvatarFallback className="text-[10px]">{initialsOf(name)}</AvatarFallback>
+                        <AccountAvatar size="sm" src={m.avatarUrl} alt={name}>
                           <AvatarBadge className={PRESENCE_CLASS[presence]} />
-                        </Avatar>
+                        </AccountAvatar>
                         <span className="truncate">{name}</span>
                         <span className="sr-only">{t(`presence.${presence}`)}</span>
                       </div>

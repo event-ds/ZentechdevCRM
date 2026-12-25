@@ -23,7 +23,7 @@ import {
   useSmartNavPrefetch,
   type NavItem,
 } from "@/components/layout/nav-items";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AccountAvatar } from "@/components/account-avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -238,19 +238,11 @@ export function Sidebar({
         ) : null}
         <DropdownMenu>
           <DropdownMenuTrigger className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B08D57] data-popup-open:bg-white/5">
-            <Avatar className="size-8 shrink-0">
-              {profile?.avatar_url ? (
-                <AvatarImage
-                  src={profile.avatar_url}
-                  alt={profile.full_name ?? t("defaultAvatar")}
-                />
-              ) : null}
-              <AvatarFallback className="bg-[#1F2A1F] text-sm font-medium text-[#D9C7A3]">
-                {profile?.full_name?.charAt(0)?.toUpperCase() ??
-                  profile?.email?.charAt(0)?.toUpperCase() ??
-                  "U"}
-              </AvatarFallback>
-            </Avatar>
+            <AccountAvatar
+              className="size-8 shrink-0"
+              src={profile?.avatar_url}
+              alt={profile?.full_name ?? t("defaultAvatar")}
+            />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-[#FFFAF0]">
                 {profile?.full_name ?? t("defaultUser")}

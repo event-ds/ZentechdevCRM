@@ -14,7 +14,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { BrandLogo } from "@/components/brand-logo";
 import { brand } from "@/lib/brand.config";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AccountAvatar } from "@/components/account-avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -77,11 +77,6 @@ export function Header({ unreadNotifications = 0 }: HeaderProps = {}) {
   const searchLabel = t.has("search" as never)
     ? t("search" as never)
     : "Search contacts";
-
-  const initial =
-    profile?.full_name?.charAt(0)?.toUpperCase() ??
-    profile?.email?.charAt(0)?.toUpperCase() ??
-    "U";
 
   return (
     <header className="shell-topbar border-border touch-none bg-card/80 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b px-3 pt-[env(safe-area-inset-top)] backdrop-blur sm:px-4 lg:min-h-16 lg:px-6">
@@ -150,17 +145,11 @@ export function Header({ unreadNotifications = 0 }: HeaderProps = {}) {
             className="hover:bg-muted focus-visible:outline-ring data-popup-open:bg-muted flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-xl px-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:justify-start sm:pr-3"
             aria-label={t("openAccountMenu")}
           >
-            <Avatar className="size-8 shrink-0">
-              {profile?.avatar_url ? (
-                <AvatarImage
-                  src={profile.avatar_url}
-                  alt={profile.full_name ?? t("defaultAvatar")}
-                />
-              ) : null}
-              <AvatarFallback className="bg-primary-soft text-primary text-sm font-medium">
-                {initial}
-              </AvatarFallback>
-            </Avatar>
+            <AccountAvatar
+              className="size-8 shrink-0"
+              src={profile?.avatar_url}
+              alt={profile?.full_name ?? t("defaultAvatar")}
+            />
             <span className="text-foreground hidden max-w-40 truncate text-sm font-medium lg:inline">
               {profile?.full_name ?? t("defaultUser")}
             </span>

@@ -33,12 +33,8 @@ import {
   UsersRound,
 } from 'lucide-react';
 
-import {
-  Avatar,
-  AvatarBadge,
-  AvatarFallback,
-  AvatarImage,
-} from '@/components/ui/avatar';
+import { AvatarBadge } from '@/components/ui/avatar';
+import { AccountAvatar } from '@/components/account-avatar';
 import { Badge } from '@/components/ui/badge';
 import {
   Tooltip,
@@ -354,18 +350,11 @@ export function MembersTab() {
                     <Tooltip>
                       <TooltipTrigger
                         render={
-                          <Avatar className="size-9 shrink-0">
-                            {member.avatar_url ? (
-                              <AvatarImage
-                                src={member.avatar_url}
-                                alt={member.full_name || t('memberAlt')}
-                              />
-                            ) : null}
-                            <AvatarFallback className="bg-primary/10 text-sm font-medium text-primary">
-                              {(member.full_name || member.email || 'U')
-                                .charAt(0)
-                                .toUpperCase()}
-                            </AvatarFallback>
+                          <AccountAvatar
+                            className="size-9 shrink-0"
+                            src={member.avatar_url}
+                            alt={member.full_name || t('memberAlt')}
+                          >
                             {/* role+label so screen readers announce
                                 presence — the hover tooltip alone isn't
                                 reachable by keyboard/AT on a non-focusable
@@ -375,7 +364,7 @@ export function MembersTab() {
                               aria-label={presenceText}
                               className={PRESENCE_DOT_CLASS[presence]}
                             />
-                          </Avatar>
+                          </AccountAvatar>
                         }
                       />
                       <TooltipContent>{presenceText}</TooltipContent>

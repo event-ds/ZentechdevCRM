@@ -4,6 +4,7 @@ import type { Deal, PipelineStage } from "@/types";
 import { Calendar, Check, X } from "lucide-react";
 import { formatCurrency } from "@/lib/currency";
 import { useLocale, useTranslations } from "next-intl";
+import { AccountAvatar } from "@/components/account-avatar";
 
 interface DealCardProps {
   deal: Deal;
@@ -93,13 +94,14 @@ export function DealCard({ deal, stage, onEdit, isOverlay }: DealCardProps) {
         )}
       </div>
 
-      {assigneeLabel && (
+      {deal.assignee && (
         <div className="mt-2 flex items-center justify-end">
-          <span
-            title={assigneeLabel}
-            className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary"
-          >
-            {initials(assigneeLabel)}
+          <span title={assigneeLabel ?? undefined}>
+            <AccountAvatar
+              className="size-5"
+              src={deal.assignee.avatar_url}
+              alt={assigneeLabel ?? ""}
+            />
           </span>
         </div>
       )}
