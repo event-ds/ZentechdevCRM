@@ -20,7 +20,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Loader2, Send, X } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -35,6 +35,10 @@ import {
   HELP_SUGGESTIONS,
   type HelpLang,
 } from '@/lib/help/knowledge';
+import { collectScreenContext, screenSummary } from '@/lib/help/screen-context';
+import {
+  parseHelpCommand, describeAction, CONFIRM_REQUIRED, type HelpAction,
+} from '@/lib/help/actions';
 
 type LangMode = 'auto' | HelpLang;
 
@@ -50,6 +54,9 @@ interface ChatMessage {
   escalate?: boolean;
   ticketState?: 'idle' | 'creating' | 'created' | 'failed';
   ticketId?: string;
+  /** Pending action awaiting Confirm/Cancel. */
+  pendingAction?: HelpAction;
+  actionDone?: boolean;
 }
 
 const COPY = {
@@ -68,7 +75,7 @@ const COPY = {
       'I could not create the ticket just now. Please use the WhatsApp fallback below so the team still gets your question.',
     whatsappFallback: 'WhatsApp fallback',
     greeting:
-      'Hi! Ask me how anything in the CRM works — WhatsApp, Instagram, booking, Studio OS — in English or Hinglish.',
+      'Hi! I can see your screen and act too — ask anything, or say: Open Instagram · Search contact Rahul · Create contact Rahul 9876543210 · What is on my screen?',
   },
   hinglish: {
     subtitle: 'CRM ke baare mein kuch bhi poochho',
@@ -86,7 +93,7 @@ const COPY = {
       'Abhi ticket nahi ban paaya. Neeche WhatsApp fallback use kar lo taaki team ko aapka sawaal phir bhi mil jaaye.',
     whatsappFallback: 'WhatsApp fallback',
     greeting:
-      'Hi! CRM mein kuch bhi kaise kaam karta hai poochho — WhatsApp, Instagram, booking, Studio OS — English ya Hinglish mein.',
+      'Hi! Main aapki screen dekh sakta hoon aur kaam bhi kar sakta hoon — kuch bhi poochho, ya bolo: Instagram kholo · Search contact Rahul · Screen par kya hai?',
   },
 } as const;
 
@@ -107,6 +114,7 @@ let nextId = 1;
 export function HelpChatbot() {
   const { accountId } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [plan, setPlan] = useState<PlanTier>(1);
   const [langMode, setLangMode] = useState<LangMode>('auto');
@@ -191,6 +199,7 @@ export function HelpChatbot() {
             plan,
             lang,
             ai_answer: msg.text,
+            screen: collectScreenContext(pathname ?? '/dashboard', plan),
           }),
         });
         if (!res.ok) throw new Error(`ticket ${res.status}`);
@@ -207,7 +216,122 @@ export function HelpChatbot() {
         patch(msg.id, { ticketState: 'failed' });
       }
     },
-    [lang, patch, plan]
+    [lang, patch, pathname, plan]
+  );
+
+
+  /** Execute a Duke action. Confirm-required ones only reach here after Confirm tap. */
+  const runAction = useCallback(
+    async (a: HelpAction, qLang: HelpLang): Promise<string> => {
+      const h = qLang === 'hinglish';
+      const supabase = createClient();
+      try {
+        if (a.type === 'navigate') {
+          router.push(a.path);
+          return describeAction(a, qLang);
+        }
+        if (a.type === 'screen_status') {
+          const ctx = collectScreenContext(pathname ?? '/dashboard', plan);
+          const sum = screenSummary(ctx, qLang);
+          const head = h
+            ? `Aap ${ctx.page} par ho (Plan ${plan}).`
+            : `You are on ${ctx.page} (Plan ${plan}).`;
+          const acts = ctx.actions.length
+            ? (h ? `\nScreen par options: ${ctx.actions.slice(0, 8).join(' · ')}`
+                 : `\nOn-screen options: ${ctx.actions.slice(0, 8).join(' · ')}`)
+            : '';
+          return [head, sum, acts].filter(Boolean).join('\n') +
+            (ctx.errors.length
+              ? (h ? '\nIs error ke baare mein poochho, main fix bataunga ya ticket bana dunga.'
+                   : '\nAsk me about this error and I will guide the fix or ticket it.')
+              : '');
+        }
+        if (a.type === 'search_contacts') {
+          const { data, error } = await supabase.from('contacts')
+            .select('name, phone, company')
+            .or(`name.ilike.%${a.query}%,phone.ilike.%${a.query}%`)
+            .limit(5);
+          if (error) throw error;
+          if (!data?.length) return h ? `"${a.query}" naam/number ka koi contact nahi mila.` : `No contact found for "${a.query}".`;
+          return (h ? 'Mil gaya:\n' : 'Found:\n') + data.map((c) =>
+            `• ${c.name ?? '—'} · ${c.phone}${c.company ? ` · ${c.company}` : ''}`).join('\n');
+        }
+        const { data: { session } } = await supabase.auth.getSession();
+        const userId = session?.user?.id;
+        if (!userId || !accountId) return h ? 'Pehle login/account check karo, phir try karo.' : 'Please check login/account, then retry.';
+        if (a.type === 'create_contact') {
+          const { error } = await supabase.from('contacts').insert({
+            user_id: userId, account_id: accountId, name: a.name, phone: a.phone,
+          });
+          if (error) throw error;
+          return h ? `Ho gaya — contact ${a.name} (${a.phone}) ban gaya.` : `Done — contact ${a.name} (${a.phone}) created.`;
+        }
+        if (a.type === 'create_deal') {
+          const { data: pipes } = await supabase.from('pipelines').select('id').limit(1);
+          const pipelineId = pipes?.[0]?.id;
+          if (!pipelineId) return h ? 'Pehle Pipelines mein ek pipeline banao, phir deal banegi.' : 'Create a pipeline first, then I can add the deal.';
+          const { data: stages } = await supabase.from('pipeline_stages')
+            .select('id').eq('pipeline_id', pipelineId).order('position').limit(1);
+          const { data: contacts } = await supabase.from('contacts').select('id').limit(1);
+          if (!stages?.[0]?.id || !contacts?.[0]?.id)
+            return h ? 'Deal ke liye pipeline stage aur ek contact chahiye — Pipelines khol kar batao kis contact ki deal hai.' : 'A deal needs a stage and a contact — open Pipelines and tell me whose deal this is.';
+          const { error } = await supabase.from('deals').insert({
+            user_id: userId, account_id: accountId, title: a.title,
+            value: a.value, currency: 'INR', contact_id: contacts[0].id,
+            pipeline_id: pipelineId, stage_id: stages[0].id, status: 'open',
+          });
+          if (error) throw error;
+          return h ? `Ho gaya — deal "${a.title}" ban gayi. Pipelines mein contact check kar lena.` : `Done — deal "${a.title}" created. Please verify its contact in Pipelines.`;
+        }
+        if (a.type === 'create_broadcast_draft') {
+          const { error } = await supabase.from('broadcasts').insert({
+            user_id: userId, account_id: accountId, name: a.name,
+            template_name: '', template_language: 'en_US',
+            template_variables: {}, audience_filter: { type: 'all', tagIds: [] },
+            status: 'draft', total_recipients: 0, sent_count: 0,
+            delivered_count: 0, read_count: 0, replied_count: 0, failed_count: 0,
+          });
+          if (error) throw error;
+          return h ? `Broadcast draft "${a.name}" ban gaya — kuch bheja nahi. Broadcasts mein template/audience set karke khud send karna.` : `Broadcast draft "${a.name}" created — nothing sent. Set template/audience in Broadcasts and send it yourself.`;
+        }
+        if (a.type === 'create_automation_draft') {
+          const res = await fetch('/api/automations', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: a.name, trigger_type: 'keyword_match', trigger_config: {}, is_active: false }),
+          });
+          if (!res.ok) throw new Error(`automation ${res.status}`);
+          return h ? `Automation draft "${a.name}" ban gaya (band/inactive hai). Automations mein steps set karke on karna.` : `Automation draft "${a.name}" created (inactive). Add steps in Automations, then turn it on.`;
+        }
+        if (a.type === 'assign_conversation' || a.type === 'resolve_conversation') {
+          const convId = new URLSearchParams(window.location.search).get('c');
+          if (!convId) return h ? 'Pehle WhatsApp Inbox mein wo chat kholo, phir bolo.' : 'Open that chat in WhatsApp Inbox first, then ask me.';
+          if (a.type === 'resolve_conversation') {
+            const { error } = await supabase.from('conversations')
+              .update({ status: 'resolved' }).eq('id', convId);
+            if (error) throw error;
+            return h ? 'Ho gaya — chat resolved mark ho gayi.' : 'Done — chat marked resolved.';
+          }
+          let agentId = userId;
+          if (!/^(me|mujhe|main|myself)$/i.test(a.assignee)) {
+            const { data: profs } = await supabase.from('profiles')
+              .select('id, full_name').ilike('full_name', `%${a.assignee}%`).limit(1);
+            if (!profs?.[0]?.id) return h ? `"${a.assignee}" naam ka teammate nahi mila.` : `No teammate named "${a.assignee}" found.`;
+            agentId = profs[0].id;
+          }
+          const { error } = await supabase.from('conversations')
+            .update({ assigned_agent_id: agentId }).eq('id', convId);
+          if (error) throw error;
+          return h ? `Ho gaya — chat ${a.assignee} ko assign ho gayi.` : `Done — chat assigned to ${a.assignee}.`;
+        }
+        return h ? 'Ye command samajh nahi aaya.' : 'I did not understand that command.';
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'error';
+        return h
+          ? `Ye nahi ho paaya (${msg}). Screen par error dekho, ya Not solved se ticket bana do.`
+          : `That did not work (${msg}). Check the on-screen error, or ticket it via Not solved.`;
+      }
+    },
+    [accountId, pathname, plan, router]
   );
 
   const ask = useCallback(
@@ -221,6 +345,25 @@ export function HelpChatbot() {
         ...ms.map((m) => ({ ...m, askSolved: false })),
         { id: nextId++, role: 'user', text: question },
       ]);
+      // Action commands run locally (confirm first where required).
+      const cmd = parseHelpCommand(question);
+      if (cmd) {
+        if (CONFIRM_REQUIRED.has(cmd.type)) {
+          setMessages((ms) => [...ms, {
+            id: nextId++, role: 'assistant',
+            text: describeAction(cmd, qLang), pendingAction: cmd,
+          }]);
+          return;
+        }
+        setBusy(true);
+        const result = await runAction(cmd, qLang);
+        setBusy(false);
+        setMessages((ms) => [...ms, {
+          id: nextId++, role: 'assistant', text: result,
+          question, askSolved: true, ticketState: 'idle',
+        }]);
+        return;
+      }
       setBusy(true);
       let answer: string;
       let escalate = false;
@@ -228,7 +371,7 @@ export function HelpChatbot() {
         const res = await fetch('/api/help/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: question, plan, lang: qLang }),
+          body: JSON.stringify({ message: question, plan, lang: qLang, screen: collectScreenContext(pathname ?? '/dashboard', plan) }),
         });
         if (!res.ok) throw new Error(`help ${res.status}`);
         const data = (await res.json()) as {
@@ -242,7 +385,7 @@ export function HelpChatbot() {
         if (data.plan) setPlan(normalizePlanTier(data.plan));
       } catch {
         // Offline/API-down fallback: local knowledge, same flow.
-        const local = answerHelp(question, { plan, lang: qLang });
+        const local = answerHelp(question, { plan, lang: qLang, screen: collectScreenContext(pathname ?? '/dashboard', plan) });
         answer = local.answer;
         escalate = local.escalate;
       }
@@ -260,7 +403,7 @@ export function HelpChatbot() {
         },
       ]);
     },
-    [busy, langMode, plan]
+    [busy, langMode, pathname, plan, runAction]
   );
 
 
@@ -352,6 +495,7 @@ export function HelpChatbot() {
 
       {open && (
         <section
+          data-duke-ignore="true"
           role="dialog"
           aria-label="Chat"
           className={cn(
@@ -428,6 +572,27 @@ export function HelpChatbot() {
                   )}
                 >
                   {m.text}
+
+                  {m.pendingAction && !m.actionDone && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button"
+                        onClick={async () => {
+                          patch(m.id, { actionDone: true });
+                          setBusy(true);
+                          const result = await runAction(m.pendingAction!, lang);
+                          setBusy(false);
+                          setMessages((ms) => [...ms, { id: nextId++, role: 'assistant', text: result, askSolved: true, ticketState: 'idle' }]);
+                        }}
+                        className="bg-primary text-primary-foreground touch-manipulation rounded-full px-3 py-1.5 text-xs font-semibold active:scale-95">
+                        {lang === 'hinglish' ? 'Haan, kar do' : 'Confirm'}
+                      </button>
+                      <button type="button"
+                        onClick={() => patch(m.id, { actionDone: true, text: lang === 'hinglish' ? 'Theek hai, nahi kiya.' : 'Okay, cancelled.' })}
+                        className="border-border bg-card text-foreground touch-manipulation rounded-full border px-3 py-1.5 text-xs font-semibold active:scale-95">
+                        {lang === 'hinglish' ? 'Nahi' : 'Cancel'}
+                      </button>
+                    </div>
+                  )}
 
                   {/* AI first → Solved? Yes/No → ticket only if No */}
                   {m.role === 'assistant' && m.askSolved && !m.solved && (

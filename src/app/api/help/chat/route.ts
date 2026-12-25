@@ -8,6 +8,7 @@ import {
   escalationUrl,
   type HelpLang,
 } from '@/lib/help/knowledge';
+import { sanitizeScreenContext, type ScreenContext } from '@/lib/help/screen-context';
 
 /**
  * POST /api/help/chat — AI-first help answers for the floating
@@ -43,7 +44,8 @@ interface BrainReply {
 async function askMuseBrain(
   message: string,
   plan: number,
-  lang: HelpLang
+  lang: HelpLang,
+  screen: ScreenContext | null
 ): Promise<{ answer: string; confidence: number; escalate: boolean } | null> {
   const url = process.env.MUSE_BRAIN_URL;
   if (!url) return null;
@@ -51,7 +53,7 @@ async function askMuseBrain(
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, plan, lang }),
+      body: JSON.stringify({ message, plan, lang, screen, instruction: 'You are Duke, CRM assistant. Answer in user language (English/Hinglish). Use screen context (page, visible errors, counts) when relevant. Never ask for passwords/codes. If unsure, escalate.' }),
       signal: AbortSignal.timeout(BRAIN_TIMEOUT_MS),
     });
     if (!res.ok) return null;
@@ -83,7 +85,7 @@ export async function POST(request: NextRequest) {
     return toErrorResponse(err);
   }
 
-  let body: { message?: unknown; plan?: unknown; lang?: unknown };
+  let body: { message?: unknown; plan?: unknown; lang?: unknown; screen?: unknown };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -115,7 +117,8 @@ export async function POST(request: NextRequest) {
     /* keep hint/default */
   }
 
-  const brain = await askMuseBrain(message, plan, lang);
+  const screen = sanitizeScreenContext(body.screen);
+  const brain = await askMuseBrain(message, plan, lang, screen);
   if (brain && !brain.escalate) {
     return NextResponse.json({
       answer: brain.answer,
@@ -132,7 +135,7 @@ export async function POST(request: NextRequest) {
   // Local knowledge fallback (also when brain is unsure — the
   // local answer may still be confident; if not, escalate=true
   // and the UI offers the support ticket after this AI attempt).
-  const local = answerHelp(message, { plan, lang });
+  const local = answerHelp(message, { plan, lang, screen });
   if (brain?.escalate && !local.escalate) {
     return NextResponse.json(local);
   }

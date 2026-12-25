@@ -567,6 +567,33 @@ export const HELP_KNOWLEDGE: HelpEntry[] = [
   e('search-filter','Search & filters',['search','filter','dhoondo','find lead','unread filter'],
     'Use search at the top of Inbox/Contacts to find a customer by name or number, and All/Unread chips in the inbox to see only chats waiting for a reply. Tags on contacts filter audiences for broadcasts and pipeline views.',
     'Inbox/Contacts ke upar search se customer ko naam ya number se dhoondo, aur inbox ke All/Unread chips se sirf reply-waiting chats dekho. Contacts par tags broadcast audience aur pipeline views filter karte hain.'),
+  e('duke-commands','Duke commands',['command','duke can','what can you do','tum kya kar sakte','action','khud karo','mere liye karo'],
+    'I can act from this chat: "Open Instagram", "Search contact Rahul", "Create contact Rahul 9876543210", "Create deal Wedding booking 15999", "Create broadcast draft Diwali offer", "Create automation draft Welcome reply", "Assign this chat to me", "Resolve this chat", or ask "What is on my screen?". I always ask Confirm before creating, assigning or resolving, and I never send broadcasts or delete anything from chat.',
+    'Main is chat se kaam kar sakta hoon: "Instagram kholo", "Search contact Rahul", "Create contact Rahul 9876543210", "Create deal Wedding booking 15999", "Broadcast draft banao Diwali offer", "Automation draft banao Welcome reply", "Ye chat mujhe assign karo", "Chat resolve karo", ya poochho "Screen par kya hai?". Create/assign/resolve se pehle main hamesha Confirm poochhta hoon, aur chat se broadcast bhejna ya delete kabhi nahi karta.'),
+  e('screen-error','Error on screen',['error dikh','screen error','ye error','problem aa','issue aa','kuch galat','something wrong','failed dikh'],
+    'Tell me the exact error text on screen (or ask "What is on my screen?" — I can see visible errors and counts on your current page). Common fixes: refresh once, check you are on the right tab, and check the 24-hour WhatsApp window for message failures. If it stays, tap Not solved and I will ticket it with the screen details for the team.',
+    'Screen par jo exact error likha hai wo batao (ya poochho "Screen par kya hai?" — main aapke current page ke visible errors aur counts dekh sakta hoon). Aam fix: ek baar refresh, sahi tab check karo, aur message fail ho to 24-ghante WhatsApp window dekho. Phir bhi rahe to Not solved tap karo, main screen details ke saath team ko ticket bana dunga.'),
+  e('failed-message','Failed message',['message failed','failed message','message nahi gaya','send fail','delivery fail','red tick','message atka'],
+    'A failed WhatsApp message usually means: the 24-hour window closed (use an approved template), the number is not on WhatsApp, the customer opted out, or the business number is restricted. Open the chat and read the failure note under the message. Do not keep resending — that can hurt the number. If many messages fail together, ticket it here immediately.',
+    'Failed WhatsApp message ka matlab aam taur par: 24-ghante window band (approved template use karo), number WhatsApp par nahi hai, customer ne opt-out kiya, ya business number restricted hai. Chat khol kar message ke neeche failure note padho. Baar-baar resend mat karo — number ko nuksaan ho sakta hai. Bahut messages ek saath fail hon to yahin turant ticket karo.'),
+  e('assign-resolve','Assign / resolve chat',['assign','resolve','chat band','unassigned','kis ko du','agent assign'],
+    'In a chat, use Assign to give it to a teammate (or tell me "Assign this chat to me") so two people do not reply together. When the customer is handled, mark Resolved (or tell me "Resolve this chat"); a new customer message reopens it automatically. Unassigned chats on the Dashboard need an owner first.',
+    'Chat mein Assign se use teammate ko do (ya mujhe bolo "Ye chat mujhe assign karo") taaki do log ek saath reply na karein. Customer handle ho jaye to Resolved mark karo (ya bolo "Chat resolve karo"); naya customer message use khud reopen kar dega. Dashboard par Unassigned chats ko pehle owner chahiye.'),
+  e('notifications','Notifications',['notification','alert','bell','naya lead alert','hot lead alert'],
+    'Notifications (bell) alert you to new leads, hot/qualified leads, failed messages and booking updates. Tap a notification to jump to that chat or lead. If alerts feel late, keep the CRM installed/open and check phone notification permission for the browser/app.',
+    'Notifications (bell) naye leads, hot/qualified leads, failed messages aur booking updates par alert karte hain. Notification tap karo, seedha us chat ya lead par pahunch jaoge. Alerts late lagein to CRM installed/open rakho aur phone mein browser/app ki notification permission check karo.'),
+  e('slow-loading','CRM slow / loading',['slow','loading','atak','hang','blank screen','white screen','khul nahi raha','refresh'],
+    'If the CRM feels slow: check internet, close extra tabs, then refresh once. Switching Dashboard/WhatsApp/Instagram should be near-instant after first load. A blank/white screen after an update usually clears by fully closing and reopening the installed app. If one page always hangs, tell me which page and what is on screen — I will ticket it with those details.',
+    'CRM slow lage to: internet check karo, extra tabs band karo, phir ek baar refresh karo. Pehle load ke baad Dashboard/WhatsApp/Instagram switch lagbhag turant hona chahiye. Update ke baad blank/white screen aaye to installed app poori tarah band karke dobara kholo. Ek hi page hamesha atke to batao kaunsa page hai aur screen par kya hai — main un details ke saath ticket bana dunga.'),
+  e('login-issue','Login problem',['login','password bhool','sign in','otp nahi','account locked','login nahi ho raha'],
+    'Login uses your email or phone plus password (no OTP). If the password is rejected, use Forgot password on the login screen and set a new one from the email link. Never share your password or any code in chat — not even with me. If the account itself shows locked/restricted, ticket it here.',
+    'Login email ya phone + password se hota hai (OTP nahi). Password reject ho to login screen par Forgot password se email link se naya set karo. Apna password ya koi code chat mein kabhi share mat karo — mujhe bhi nahi. Account hi locked/restricted dikhe to yahin ticket karo.'),
+  e('booking-calendar','AI booking / calendar',['booking','calendar','appointment','call book','date book','meeting book','slot'],
+    'On Plan 2+, the AI collects name, event type, date, location, guests and budget on WhatsApp/Instagram, checks availability, and books the call/meeting on Google Calendar with a WhatsApp confirmation and reminder. You get a CRM alert for every booking; final confirmation always stays with you. If bookings stop appearing, ticket it with the customer number and date.',
+    'Plan 2+ par AI WhatsApp/Instagram par naam, event type, date, location, guests aur budget leta hai, availability check karta hai, aur Google Calendar par call/meeting book karke WhatsApp confirmation + reminder bhejta hai. Har booking par aapko CRM alert milta hai; final confirmation hamesha aapke paas rehti hai. Bookings aana band ho jayein to customer number aur date ke saath ticket karo.', 2),
+  e('ads-roi','Meta Ads / ROI',['meta ads','roi','ad spend','ads dashboard','lead source','campaign result'],
+    'The Meta Ads tab shows ad spend, leads and cost per lead (read-only), and on Plan 3 the ROI dashboard combines WhatsApp, Instagram, Meta Ads, website and other lead sources in one view. Connecting/reconnecting the ad account is done by ZenTechDev — if it shows disconnected or zero while ads are running, ticket it here.',
+    'Meta Ads tab ad spend, leads aur cost per lead dikhata hai (read-only), aur Plan 3 par ROI dashboard WhatsApp, Instagram, Meta Ads, website aur baaki lead sources ek view mein jodta hai. Ad account connect/reconnect ZenTechDev karta hai — disconnected ya zero dikhe jabki ads chal rahe hon, to yahin ticket karo.', 3),
 ];
 
 const HINGLISH_MARKERS = [
@@ -730,7 +757,11 @@ const UNSURE: Record<HelpLang, string> = {
  */
 export function answerHelp(
   question: string,
-  opts: { plan?: number | null; lang?: HelpLang } = {}
+  opts: {
+    plan?: number | null;
+    lang?: HelpLang;
+    screen?: import('./screen-context').ScreenContext | null;
+  } = {}
 ): HelpAnswer {
   const plan = normalizePlanTier(opts.plan ?? 1);
   const lang = opts.lang ?? detectLang(question);
@@ -751,10 +782,30 @@ export function answerHelp(
   const confidence = Math.min(1, bestScore / 6);
   const escalate = !best || confidence < ESCALATE_BELOW;
 
+  // Screen-aware prefix: visible error/counts on the current page.
+  let screenPrefix = '';
+  const scr = opts.screen;
+  if (scr && (scr.errors.length || scr.counts.length)) {
+    const bits: string[] = [];
+    if (scr.errors.length)
+      bits.push(
+        (lang === 'hinglish'
+          ? `Aap abhi ${scr.page} par ho aur screen par ye dikh raha hai: "${scr.errors[0]}". `
+          : `You are on ${scr.page} and I can see this on screen: "${scr.errors[0]}". `)
+      );
+    else if (scr.counts.length)
+      bits.push(
+        (lang === 'hinglish'
+          ? `Aap abhi ${scr.page} par ho (${scr.counts.join(', ')}). `
+          : `You are on ${scr.page} (${scr.counts.join(', ')}). `)
+      );
+    screenPrefix = bits.join('');
+  }
+
   return {
-    answer: escalate
+    answer: screenPrefix + (escalate
       ? UNSURE[lang]
-      : best!.answer[lang] + lockedNote(best!, plan, lang),
+      : best!.answer[lang] + lockedNote(best!, plan, lang)),
     lang,
     plan,
     confidence: escalate ? confidence : Math.max(confidence, 0.4),
