@@ -12,7 +12,7 @@
 export const IG_GRAPH_VERSION =
   process.env.INSTAGRAM_GRAPH_VERSION?.trim() ||
   process.env.META_GRAPH_VERSION?.trim() ||
-  "v27.0";
+  'v27.0';
 
 export const IG_GRAPH_BASE = `https://graph.facebook.com/${IG_GRAPH_VERSION}`;
 
@@ -21,25 +21,23 @@ export const IG_GRAPH_BASE = `https://graph.facebook.com/${IG_GRAPH_VERSION}`;
  * basic (assigned accounts/profile), manage_messages (DMs + comment
  * private replies), manage_comments (optional public ack reply). */
 export const INSTAGRAM_SCOPES = [
-  "instagram_basic",
-  "instagram_manage_messages",
-  "instagram_manage_comments",
+  'instagram_basic',
+  'instagram_manage_messages',
+  'instagram_manage_comments',
 ] as const;
 
 /** ZenTechDev WA CRM Unified Login configuration. config_id is not a
  * secret; META_INSTAGRAM_CONFIG_ID overrides it per deployment. */
-export const DEFAULT_INSTAGRAM_CONFIG_ID = "1922487092084567";
+export const DEFAULT_INSTAGRAM_CONFIG_ID = '1922487092084567';
 
-export function resolveInstagramConfigId(
-  envValue: string | undefined
-): string {
+export function resolveInstagramConfigId(envValue: string | undefined): string {
   return cleanMetaId(envValue) || DEFAULT_INSTAGRAM_CONFIG_ID;
 }
 
 /** Env values pasted into Vercel often carry quotes, newlines, BOM or
  * zero-width chars. Extract the longest digit run (app/config ids). */
 export function cleanMetaId(raw: string | undefined): string | undefined {
-  const runs = (raw ?? "").match(/\d+/g);
+  const runs = (raw ?? '').match(/\d+/g);
   return runs?.sort((a, b) => b.length - a.length)[0];
 }
 
@@ -54,12 +52,10 @@ export function parseAppSecretCandidates(
 ): string[] {
   const out: string[] = [];
   for (const raw of rawValues) {
-    for (const token of (raw ?? "").split(/[,;\s]+/)) {
-      const cleaned = token.replace(/^[^0-9a-fA-F]+|[^0-9a-fA-F]+$/g, "");
+    for (const token of (raw ?? '').split(/[,;\s]+/)) {
+      const cleaned = token.replace(/^[^0-9a-fA-F]+|[^0-9a-fA-F]+$/g, '');
       const candidates =
-        cleaned.length <= 40
-          ? (cleaned.match(/[0-9a-fA-F]{32}/g) ?? [])
-          : [];
+        cleaned.length <= 40 ? (cleaned.match(/[0-9a-fA-F]{32}/g) ?? []) : [];
       for (const c of candidates) {
         const lower = c.toLowerCase();
         if (!out.includes(lower)) out.push(lower);
@@ -72,16 +68,16 @@ export function parseAppSecretCandidates(
 /** Sanitized Graph error message slug for diagnostics: words only,
  * no digits, urls, or long token-like strings. */
 export function sanitizeGraphMessage(message: unknown): string {
-  if (typeof message !== "string") return "";
+  if (typeof message !== 'string') return '';
   return message
     .toLowerCase()
-    .replace(/https?:\/\/\S+/g, " ")
-    .replace(/[a-z0-9_-]{20,}/g, " ")
-    .replace(/[^a-z ]+/g, " ")
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/[a-z0-9_-]{20,}/g, ' ')
+    .replace(/[^a-z ]+/g, ' ')
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 7)
-    .join("_")
+    .join('_')
     .slice(0, 56);
 }
 
@@ -95,9 +91,9 @@ export function buildInstagramOAuthUrl(opts: {
     client_id: opts.appId,
     config_id: opts.configId,
     redirect_uri: opts.redirectUri,
-    response_type: "code",
+    response_type: 'code',
     // Always offer both Instagram and Facebook sign-in choices.
-    prompt: "login",
+    prompt: 'login',
     state: opts.state,
   });
   return `https://www.facebook.com/dialog/oauth?${params}`;
@@ -162,11 +158,11 @@ export interface IgSendPayload {
     | { text: string }
     | {
         attachment: {
-          type: "template";
+          type: 'template';
           payload: {
-            template_type: "button";
+            template_type: 'button';
             text: string;
-            buttons: { type: "web_url"; url: string; title: string }[];
+            buttons: { type: 'web_url'; url: string; title: string }[];
           };
         };
       };
@@ -175,15 +171,15 @@ export interface IgSendPayload {
 function messageBody(
   text: string,
   button?: { title: string; url: string } | null
-): IgSendPayload["message"] {
+): IgSendPayload['message'] {
   if (button?.title && button?.url) {
     return {
       attachment: {
-        type: "template",
+        type: 'template',
         payload: {
-          template_type: "button",
+          template_type: 'button',
           text,
-          buttons: [{ type: "web_url", url: button.url, title: button.title }],
+          buttons: [{ type: 'web_url', url: button.url, title: button.title }],
         },
       },
     };
@@ -228,4 +224,45 @@ export function isWindowOpen(
 /** Window expiry for an inbound message received at `at`. */
 export function windowExpiryFrom(at: Date): string {
   return new Date(at.getTime() + 24 * 60 * 60 * 1000).toISOString();
+}
+
+/** A real IG username/name, or null. Numeric-only values are IGSIDs
+ * that leaked into a name field — never display those to clients. */
+export function cleanIgLabel(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().replace(/^@/, '');
+  if (!v || /^\d+$/.test(v)) return null;
+  return v;
+}
+
+/** What the inbox shows for a person: @username, else their name,
+ * else a neutral label. The numeric IGSID is never shown. */
+export function igContactDisplayName(contact: {
+  username?: string | null;
+  name?: string | null;
+}): string {
+  const username = cleanIgLabel(contact.username);
+  if (username) return `@${username}`;
+  return cleanIgLabel(contact.name) ?? 'Instagram user';
+}
+
+export interface IgContactProfile {
+  username: string | null;
+  name: string | null;
+  profilePic: string | null;
+}
+
+/** Parse GET /{igsid}?fields=name,username,profile_pic. */
+export function parseIgContactProfile(
+  body: Record<string, unknown>
+): IgContactProfile {
+  return {
+    username: cleanIgLabel(body.username),
+    name: cleanIgLabel(body.name),
+    profilePic:
+      typeof body.profile_pic === 'string' &&
+      body.profile_pic.startsWith('https://')
+        ? body.profile_pic
+        : null,
+  };
 }

@@ -13,6 +13,9 @@ import {
   resolveInstagramConfigId,
   selectAssignedInstagramAccount,
   buildPrivateReplyPayload,
+  cleanIgLabel,
+  igContactDisplayName,
+  parseIgContactProfile,
   buildTextMessagePayload,
   isAuthorizationCodeUsedError,
   isRecentlySynced,
@@ -505,5 +508,45 @@ describe('env parsing + diagnostics', () => {
         'bad 12345678901234567890 token abcdefghijklmnopqrstuvwx'
       )
     ).not.toMatch(/\d/);
+  });
+});
+
+describe('contact display name (never numeric IGSID)', () => {
+  it('prefers @username, then name, then neutral label', () => {
+    expect(
+      igContactDisplayName({ username: 'bride.to.be', name: 'Asha' })
+    ).toBe('@bride.to.be');
+    expect(igContactDisplayName({ username: null, name: 'Asha Verma' })).toBe(
+      'Asha Verma'
+    );
+    expect(igContactDisplayName({ username: null, name: null })).toBe(
+      'Instagram user'
+    );
+  });
+  it('numeric-only username/name are treated as missing', () => {
+    expect(cleanIgLabel('17841400008460056')).toBeNull();
+    expect(
+      igContactDisplayName({ username: '123456789', name: '987654321' })
+    ).toBe('Instagram user');
+    expect(cleanIgLabel('@dev.zentech')).toBe('dev.zentech');
+  });
+  it('parses Graph contact profile, rejects non-https photo', () => {
+    expect(
+      parseIgContactProfile({
+        username: 'x.y',
+        name: 'X Y',
+        profile_pic: 'https://scontent.cdninstagram.com/a.jpg',
+      })
+    ).toEqual({
+      username: 'x.y',
+      name: 'X Y',
+      profilePic: 'https://scontent.cdninstagram.com/a.jpg',
+    });
+    expect(
+      parseIgContactProfile({
+        username: '123',
+        profile_pic: 'http://evil.example/a.jpg',
+      })
+    ).toEqual({ username: null, name: null, profilePic: null });
   });
 });

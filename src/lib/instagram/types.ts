@@ -23,6 +23,7 @@ export interface IgConversationSummary {
   igsid: string;
   username: string | null;
   name: string | null;
+  profilePic: string | null;
   lastMessageAt: string | null;
   lastMessagePreview: string | null;
   unreadCount: number;
@@ -99,6 +100,7 @@ export const demoConversations: IgConversationSummary[] = [
     igsid: 'demo',
     username: 'demo.weddingplanner',
     name: 'Demo Wedding Planner',
+    profilePic: null,
     lastMessageAt: '2026-12-23T11:42:00+05:30',
     lastMessagePreview:
       'Budget 3–4 lakh ke around hai. December ki date available hai na? (Demo)',
@@ -111,6 +113,7 @@ export const demoConversations: IgConversationSummary[] = [
     igsid: 'demo',
     username: 'demo.clinic',
     name: 'Demo Clinic',
+    profilePic: null,
     lastMessageAt: '2026-12-23T10:18:00+05:30',
     lastMessagePreview: 'Packages bhejo please, phir decide karte hain (Demo)',
     unreadCount: 0,

@@ -8,8 +8,10 @@ import {
   INSTAGRAM_SCOPES,
   buildPrivateReplyPayload,
   buildTextMessagePayload,
+  cleanIgLabel,
   cleanMetaId,
   parseAppSecretCandidates,
+  parseIgContactProfile,
   resolveInstagramConfigId,
   sanitizeGraphMessage,
   selectAssignedInstagramAccount,
@@ -266,7 +268,7 @@ const EVENT_LIMIT = 50;
 // Single literal: Supabase's select-string type parser rejects
 // concatenated column lists.
 const CONVERSATION_COLUMNS =
-  'id, last_message_at, last_message_preview, unread_count, ig_contacts(id, igsid, username, name, window_expires_at)';
+  'id, last_message_at, last_message_preview, unread_count, ig_contacts(id, igsid, username, name, profile_pic, window_expires_at)';
 
 interface ConversationJoinedRow {
   id: string;
@@ -279,6 +281,7 @@ interface ConversationJoinedRow {
         igsid: string;
         username: string | null;
         name: string | null;
+        profile_pic: string | null;
         window_expires_at: string | null;
       }
     | {
@@ -286,6 +289,7 @@ interface ConversationJoinedRow {
         igsid: string;
         username: string | null;
         name: string | null;
+        profile_pic: string | null;
         window_expires_at: string | null;
       }[]
     | null;
@@ -302,8 +306,10 @@ function toConversationSummary(
     id: row.id,
     contactId: contact.id,
     igsid: contact.igsid,
-    username: contact.username,
-    name: contact.name,
+    // Numeric-only values are leaked IGSIDs, not names.
+    username: cleanIgLabel(contact.username),
+    name: cleanIgLabel(contact.name),
+    profilePic: contact.profile_pic ?? null,
     lastMessageAt: row.last_message_at,
     lastMessagePreview: row.last_message_preview,
     unreadCount: row.unread_count,
@@ -372,12 +378,20 @@ export async function loadInstagramPageData(
 
   // Partial failure must not nuke the whole page: one failing query
   // (e.g. events) previously hid a live connection behind demo data.
-  const errors = [connRes.error, convRes?.error, rulesRes?.error, eventsRes?.error].filter(Boolean);
+  const errors = [
+    connRes.error,
+    convRes?.error,
+    rulesRes?.error,
+    eventsRes?.error,
+  ].filter(Boolean);
   if (errors.some((e) => isMissingTable(e ?? null))) {
     return { ...empty, issue: 'table' };
   }
   for (const e of errors) {
-    console.error('[instagram] page load partial failure:', e?.code ?? 'unknown');
+    console.error(
+      '[instagram] page load partial failure:',
+      e?.code ?? 'unknown'
+    );
   }
 
   const conversations = ((convRes?.data ?? []) as ConversationJoinedRow[])
@@ -399,6 +413,15 @@ export async function loadInstagramPageData(
       : null;
     // Older than every listed thread, so appending keeps recency order.
     if (selected) conversations.push(selected);
+  }
+
+  // Contacts created from DM webhooks have no username (the webhook
+  // only carries the numeric IGSID) — resolve + persist real
+  // usernames/names/photos so the inbox never shows random numbers.
+  if (conversations.some((c) => !c.username && !c.name)) {
+    await resolveMissingContactProfiles(accountId, conversations).catch(
+      () => undefined
+    );
   }
 
   return {
@@ -954,6 +977,92 @@ export async function deleteConnection(accountId: string): Promise<void> {
   await admin().from('ig_accounts').delete().eq('account_id', accountId);
 }
 
+// ---------------------------------------------------------------
+// Contact profile resolution (username / name / photo)
+// ---------------------------------------------------------------
+
+/** Failed lookups are not retried for 10 minutes (per instance), so
+ * the 30s inbox auto-refresh cannot hammer Graph for a contact
+ * whose profile Meta will not return. */
+const profileLookupMisses = new Map<string, number>();
+
+async function fetchContactProfile(
+  row: IgAccountRow,
+  igsid: string
+): Promise<ReturnType<typeof parseIgContactProfile> | null> {
+  const missKey = `${row.id}:${igsid}`;
+  const missedAt = profileLookupMisses.get(missKey);
+  if (missedAt && Date.now() - missedAt < 10 * 60 * 1000) return null;
+  try {
+    const token = await usableToken(row);
+    let body: Record<string, unknown>;
+    try {
+      body = await graphGet(
+        encodeURIComponent(igsid),
+        { fields: 'name,username,profile_pic' },
+        token,
+        'param'
+      );
+    } catch {
+      body = await graphGet(
+        encodeURIComponent(igsid),
+        { fields: 'name,username,profile_pic' },
+        token,
+        'bearer-proof'
+      );
+    }
+    const profile = parseIgContactProfile(body);
+    if (!profile.username && !profile.name) {
+      profileLookupMisses.set(missKey, Date.now());
+      return null;
+    }
+    profileLookupMisses.delete(missKey);
+    return profile;
+  } catch {
+    profileLookupMisses.set(missKey, Date.now());
+    return null;
+  }
+}
+
+async function persistContactProfile(
+  contactId: string,
+  profile: ReturnType<typeof parseIgContactProfile>
+): Promise<void> {
+  const patch: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
+  if (profile.username) patch.username = profile.username;
+  if (profile.name) patch.name = profile.name;
+  if (profile.profilePic) patch.profile_pic = profile.profilePic;
+  await admin().from('ig_contacts').update(patch).eq('id', contactId);
+}
+
+/** Backfill usernames for existing conversations (bounded, parallel,
+ * fail-soft: unresolved rows keep the neutral "Instagram user"). */
+async function resolveMissingContactProfiles(
+  accountId: string,
+  conversations: IgConversationSummary[]
+): Promise<void> {
+  const missing = conversations
+    .filter((c) => !c.username && !c.name)
+    .slice(0, 20);
+  if (!missing.length) return;
+  const row = await loadAccountRow(accountId);
+  if (!row) return;
+  await Promise.all(
+    missing.map(async (conv) => {
+      const profile = await fetchContactProfile(row, conv.igsid);
+      if (!profile) return;
+      conv.username = profile.username;
+      conv.name = profile.name;
+      conv.profilePic = profile.profilePic ?? conv.profilePic;
+      await persistContactProfile(conv.contactId, profile).catch(
+        () => undefined
+      );
+    })
+  );
+}
+
 async function loadAccountRow(accountId: string): Promise<IgAccountRow | null> {
   const { data, error } = await admin()
     .from('ig_accounts')
@@ -1009,13 +1118,20 @@ interface ContactRow {
   id: string;
   igsid: string;
   username: string | null;
+  name?: string | null;
+  profile_pic?: string | null;
   window_expires_at: string | null;
 }
 
 async function upsertContact(
   row: IgAccountRow,
   igsid: string,
-  opts: { username?: string | null; inboundAt?: Date } = {}
+  opts: {
+    username?: string | null;
+    name?: string | null;
+    profilePic?: string | null;
+    inboundAt?: Date;
+  } = {}
 ): Promise<ContactRow> {
   const patch: Record<string, unknown> = {
     account_id: row.account_id,
@@ -1023,7 +1139,9 @@ async function upsertContact(
     igsid,
     updated_at: new Date().toISOString(),
   };
-  if (opts.username) patch.username = opts.username;
+  if (cleanIgLabel(opts.username)) patch.username = cleanIgLabel(opts.username);
+  if (cleanIgLabel(opts.name)) patch.name = cleanIgLabel(opts.name);
+  if (opts.profilePic) patch.profile_pic = opts.profilePic;
   if (opts.inboundAt) {
     // Only ever extend the 24h window: a redelivered/out-of-order
     // old DM must not rewind a currently-open window.
@@ -1043,7 +1161,7 @@ async function upsertContact(
   const { data, error } = await admin()
     .from('ig_contacts')
     .upsert(patch, { onConflict: 'ig_account_id,igsid' })
-    .select('id, igsid, username, window_expires_at')
+    .select('id, igsid, username, name, profile_pic, window_expires_at')
     .single();
   if (error || !data) throw new InstagramError('contact_save_failed');
   return data as ContactRow;
@@ -1143,7 +1261,7 @@ export async function replyToConversation(opts: {
   if (!conv) throw new InstagramError('conversation_not_found');
   const { data: contact } = await admin()
     .from('ig_contacts')
-    .select('id, igsid, username, window_expires_at')
+    .select('id, igsid, username, name, profile_pic, window_expires_at')
     .eq('id', (conv as { ig_contact_id: string }).ig_contact_id)
     .maybeSingle();
   if (!contact) throw new InstagramError('conversation_not_found');
@@ -1303,6 +1421,16 @@ async function processMessageEvent(
   // beyond 24h from receipt.
   const inboundAt = rawInbound.getTime() > Date.now() ? new Date() : rawInbound;
   const contact = await upsertContact(row, event.senderId, { inboundAt });
+  if (!cleanIgLabel(contact.username) && !cleanIgLabel(contact.name)) {
+    // DM webhooks carry only the numeric IGSID — fetch the real
+    // username/name/photo now so the inbox never shows numbers.
+    const profile = await fetchContactProfile(row, event.senderId).catch(
+      () => null
+    );
+    if (profile) {
+      await persistContactProfile(contact.id, profile).catch(() => undefined);
+    }
+  }
   const conversation = await upsertConversation(row, contact.id);
   const result = await recordMessage({
     row,
@@ -1342,7 +1470,9 @@ async function processCommentEvent(
     row.token_expires_at &&
     new Date(row.token_expires_at).getTime() <= Date.now()
   ) {
-    console.error('[instagram] token expired; comment deferred, reconnect needed');
+    console.error(
+      '[instagram] token expired; comment deferred, reconnect needed'
+    );
     return;
   }
 
@@ -1396,7 +1526,11 @@ async function processCommentEvent(
     if (!retryable || !ex) return;
     const { data: reclaimed } = await admin()
       .from('ig_comment_events')
-      .update({ status: 'received', error: null, updated_at: new Date().toISOString() })
+      .update({
+        status: 'received',
+        error: null,
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', ex.id)
       .eq('status', ex.status)
       .select('id')

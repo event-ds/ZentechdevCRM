@@ -16,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 
+import { igContactDisplayName } from '@/lib/instagram/graph';
 import {
   demoMessages,
   type IgCommentEvent,
@@ -41,9 +42,11 @@ const labelClass = 'block text-sm font-medium text-[#1F2A1F]';
 /** Instagram-style avatar: gradient ring, white gap, initial inside. */
 function IgAvatar({
   label,
+  photoUrl,
   innerClass = 'h-10 w-10 text-sm max-md:h-12 max-md:w-12 max-md:text-base',
 }: {
   label: string;
+  photoUrl?: string | null;
   innerClass?: string;
 }) {
   return (
@@ -52,12 +55,22 @@ function IgAvatar({
       className="inline-flex shrink-0 rounded-full p-[2.5px]"
       style={{ background: IG_GRADIENT }}
     >
-      <span
-        className={`flex items-center justify-center rounded-full border-2 border-white font-semibold text-white ${innerClass}`}
-        style={{ background: PINE }}
-      >
-        {(label || '?').charAt(0).toUpperCase()}
-      </span>
+      {photoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={photoUrl}
+          alt=""
+          loading="lazy"
+          className={`rounded-full border-2 border-white object-cover ${innerClass}`}
+        />
+      ) : (
+        <span
+          className={`flex items-center justify-center rounded-full border-2 border-white font-semibold text-white ${innerClass}`}
+          style={{ background: PINE }}
+        >
+          {(label || '?').replace(/^@/, '').charAt(0).toUpperCase()}
+        </span>
+      )}
     </span>
   );
 }
@@ -133,7 +146,7 @@ export function InstagramTabs({
     <>
       <nav
         aria-label={navLabel}
-        className={`mt-4 flex gap-2 overflow-x-auto pb-1 max-md:px-4 ${hideNavOnMobile ? 'max-md:hidden' : ''}`}
+        className={`mt-4 flex gap-2 pb-1 max-md:px-4 ${hideNavOnMobile ? 'max-md:hidden' : ''}`}
       >
         {ids.map((id) => (
           <button
@@ -141,7 +154,7 @@ export function InstagramTabs({
             type="button"
             aria-current={tab === id ? 'page' : undefined}
             onClick={() => select(id)}
-            className="inline-flex min-h-11 shrink-0 touch-manipulation items-center rounded-full border px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors"
+            className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-full border px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors max-md:min-w-0 max-md:flex-1 max-md:px-2"
             style={
               tab === id
                 ? { background: FOREST, borderColor: FOREST, color: '#FFFAF0' }
@@ -664,10 +677,7 @@ export function InstagramInbox({
   const [readIds, setReadIds] = useState<ReadonlySet<string>>(new Set());
   const threadRef = useRef<HTMLDivElement | null>(null);
   const visibleConversations = conversations.filter((conv) => {
-    if (
-      chip === 'unread' &&
-      (conv.unreadCount === 0 || readIds.has(conv.id))
-    )
+    if (chip === 'unread' && (conv.unreadCount === 0 || readIds.has(conv.id)))
       return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
@@ -729,10 +739,10 @@ export function InstagramInbox({
   }
 
   return (
-    <div className="grid gap-4 max-md:gap-0 lg:h-[calc(100dvh-15rem)] lg:min-h-[24rem] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+    <div className="grid w-full min-w-0 grid-cols-1 gap-4 max-md:gap-0 lg:h-[calc(100dvh-15rem)] lg:min-h-[24rem] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section
         aria-label={t('conversationsTitle')}
-        className={`overflow-hidden rounded-2xl border bg-white max-md:overflow-visible max-md:rounded-none max-md:border-0 lg:min-h-0 lg:overflow-y-auto ${explicitSelection ? 'max-md:hidden' : ''}`}
+        className={`min-w-0 overflow-hidden rounded-2xl border bg-white max-md:overflow-visible max-md:rounded-none max-md:border-0 max-md:pb-24 lg:min-h-0 lg:overflow-y-auto ${explicitSelection ? 'max-md:hidden' : ''}`}
         style={{ borderColor: SAND }}
       >
         <div className="flex items-center gap-2 px-4 py-3 max-md:hidden">
@@ -799,15 +809,16 @@ export function InstagramInbox({
                     className="flex min-h-11 items-center gap-3 px-4 py-3 transition-colors hover:bg-[#FFFAF0] max-md:py-2.5 max-md:active:bg-[#FFFAF0]"
                     style={isSelected ? { background: '#EDE4D3' } : undefined}
                   >
-                    <IgAvatar label={conv.username ?? conv.name ?? '?'} />
+                    <IgAvatar
+                      label={igContactDisplayName(conv)}
+                      photoUrl={conv.profilePic}
+                    />
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center justify-between gap-2">
                         <span
-                          className={`truncate text-sm text-[#0B0F0D] max-md:text-[15px] ${conv.unreadCount > 0 && !readIds.has(conv.id) ? 'font-bold' : 'font-semibold'}`}
+                          className={`min-w-0 truncate text-sm text-[#0B0F0D] max-md:text-[15px] ${conv.unreadCount > 0 && !readIds.has(conv.id) ? 'font-bold' : 'font-semibold'}`}
                         >
-                          {conv.username
-                            ? `@${conv.username}`
-                            : (conv.name ?? conv.igsid)}
+                          {igContactDisplayName(conv)}
                         </span>
                         {conv.lastMessageAt && (
                           <span
@@ -846,7 +857,7 @@ export function InstagramInbox({
       </section>
 
       <section
-        className={`flex min-h-[20rem] flex-col rounded-2xl border bg-white max-md:min-h-0 max-md:rounded-none max-md:border-0 ${explicitSelection ? 'max-md:animate-in max-md:fade-in max-md:slide-in-from-right-4 max-md:h-[calc(100dvh-7rem-env(safe-area-inset-bottom)-max(0px,env(safe-area-inset-top)-0.75rem))] max-md:duration-200' : 'max-md:hidden'}`}
+        className={`flex min-h-[20rem] min-w-0 flex-col rounded-2xl border bg-white max-md:min-h-0 max-md:rounded-none max-md:border-0 ${explicitSelection ? 'max-md:animate-in max-md:fade-in max-md:slide-in-from-right-4 max-md:h-[calc(100dvh-7rem-env(safe-area-inset-bottom)-max(0px,env(safe-area-inset-top)-0.75rem))] max-md:duration-200' : 'max-md:hidden'}`}
         style={{ borderColor: SAND }}
       >
         {!selected ? (
@@ -867,7 +878,8 @@ export function InstagramInbox({
                 <ArrowLeft className="h-5 w-5" aria-hidden />
               </Link>
               <IgAvatar
-                label={selected.username ?? selected.name ?? '?'}
+                label={igContactDisplayName(selected)}
+                photoUrl={selected.profilePic}
                 innerClass="h-9 w-9 text-sm max-md:h-10 max-md:w-10"
               />
               <div className="min-w-0 flex-1">
@@ -875,10 +887,8 @@ export function InstagramInbox({
                   className="flex items-center gap-2 truncate text-sm font-semibold max-md:text-[15px]"
                   style={{ color: FOREST }}
                 >
-                  <span className="truncate">
-                    {selected.username
-                      ? `@${selected.username}`
-                      : (selected.name ?? selected.igsid)}
+                  <span className="min-w-0 truncate">
+                    {igContactDisplayName(selected)}
                   </span>
                   {demo && <DemoChip />}
                 </p>
@@ -895,7 +905,10 @@ export function InstagramInbox({
                 )}
               </div>
             </header>
-            <div ref={threadRef} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-4 py-4 max-md:bg-[#FFFAF0] max-md:px-3 max-md:py-3">
+            <div
+              ref={threadRef}
+              className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-4 py-4 max-md:bg-[#FFFAF0] max-md:px-3 max-md:py-3"
+            >
               {effectiveMessages.length === 0 ? (
                 <p className="m-auto text-sm opacity-60">
                   {selected.lastMessagePreview ?? t('selectConversation')}
@@ -1291,7 +1304,7 @@ export function InstagramRules({
           <button
             type="button"
             onClick={() => setForm(emptyForm)}
-            className={buttonClass}
+            className={`${buttonClass} max-md:w-full`}
             style={{ background: PINE }}
           >
             {t('newRule')}
@@ -1348,7 +1361,7 @@ export function InstagramRules({
                     />
                     {rule.isActive ? t('active') : t('inactive')}
                   </span>
-                  <span className="text-xs opacity-70">
+                  <span className="text-xs break-words opacity-70 max-md:w-full">
                     {rule.matchType === 'any'
                       ? t('matchAny')
                       : rule.matchType === 'exact'
@@ -1717,7 +1730,7 @@ export function InstagramLog({ events }: { events: IgCommentEvent[] }) {
           {events.map((event) => (
             <li
               key={event.id}
-              className="flex flex-wrap items-center gap-2 py-3"
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 py-3 max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)] max-md:items-start"
             >
               <span
                 className="rounded-full px-2.5 py-1 text-xs font-semibold text-white"
@@ -1732,14 +1745,14 @@ export function InstagramLog({ events }: { events: IgCommentEvent[] }) {
               >
                 {t(`eventStatus_${event.status}` as never)}
               </span>
-              <span className="min-w-0 flex-1 truncate text-sm">
+              <span className="min-w-0 flex-1 truncate text-sm max-md:order-3 max-md:col-span-2 max-md:break-words max-md:whitespace-normal">
                 {event.commenterUsername
                   ? `${t('commentBy', { username: event.commenterUsername })} · `
                   : ''}
                 {event.commentText ?? ''}
                 {event.error ? ` · ${event.error}` : ''}
               </span>
-              <span className="text-xs opacity-60">
+              <span className="text-xs whitespace-nowrap opacity-60 max-md:justify-self-end">
                 {new Date(event.createdAt).toLocaleString()}
               </span>
             </li>

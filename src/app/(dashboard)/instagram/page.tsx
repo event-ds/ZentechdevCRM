@@ -105,7 +105,7 @@ export default async function InstagramPage({
 
   return (
     <div
-      className="mx-auto max-w-6xl min-w-0 max-md:mx-[-1rem] max-md:-mt-4 max-md:-mb-6 max-md:max-w-none max-md:p-0 sm:max-md:mx-[-1.5rem] sm:max-md:-mt-6"
+      className="mx-auto w-full max-w-6xl min-w-0 overflow-x-clip max-md:mx-[-1rem] max-md:-mt-4 max-md:-mb-6 max-md:max-w-none max-md:p-0 sm:max-md:mx-[-1.5rem] sm:max-md:-mt-6"
       style={{ background: '#FFFAF0', color: '#0B0F0D' }}
     >
       <div
@@ -176,7 +176,7 @@ export default async function InstagramPage({
           Connect/Reconnect/Disconnect + status/last-sync/API notes. */}
       <InstagramZenDevTools
         connected={connected}
-        username={connection?.username ?? connection?.igUserId ?? null}
+        username={connection?.username ?? null}
         lastSyncedAt={connection?.lastSyncedAt ?? null}
         tokenExpiresAt={connection?.tokenExpiresAt ?? null}
         lastError={connection?.lastError ?? null}
