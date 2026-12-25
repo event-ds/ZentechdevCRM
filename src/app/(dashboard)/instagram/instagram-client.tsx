@@ -106,12 +106,19 @@ export function InstagramTabs({
   useEffect(() => {
     const onFocus = () => {
       const now = Date.now();
-      if (now - lastRefresh.current < 60_000) return;
+      if (now - lastRefresh.current < 25_000) return;
       lastRefresh.current = now;
       router.refresh();
     };
     window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    // Live inbox: new DMs/comment events appear without manual reload.
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') onFocus();
+    }, 30_000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      clearInterval(timer);
+    };
   }, [router]);
 
   const select = (next: InstagramTabId) => {
@@ -224,15 +231,22 @@ export function InstagramControls({
   const t = useTranslations('Instagram');
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   if (!canManage) return null;
 
   const disconnect = async () => {
     if (!window.confirm(t('disconnectConfirm'))) return;
     setBusy(true);
+    setFailed(false);
     try {
-      await fetch('/api/instagram/disconnect', { method: 'POST' });
+      const res = await fetch('/api/instagram/disconnect', {
+        method: 'POST',
+      });
+      if (!res.ok) throw new Error('disconnect_failed');
       router.refresh();
+    } catch {
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -273,6 +287,11 @@ export function InstagramControls({
       )}
       {disabledReason && (
         <p className="w-full text-xs opacity-70">{t('connectDisabledHint')}</p>
+      )}
+      {failed && (
+        <p role="alert" className="w-full text-sm text-red-700">
+          {t('replyError')}
+        </p>
       )}
     </div>
   );
@@ -642,8 +661,14 @@ export function InstagramInbox({
   // Mobile DM list search + All/Unread chips (desktop split unchanged).
   const [search, setSearch] = useState('');
   const [chip, setChip] = useState<'all' | 'unread'>('all');
+  const [readIds, setReadIds] = useState<ReadonlySet<string>>(new Set());
+  const threadRef = useRef<HTMLDivElement | null>(null);
   const visibleConversations = conversations.filter((conv) => {
-    if (chip === 'unread' && conv.unreadCount === 0) return false;
+    if (
+      chip === 'unread' &&
+      (conv.unreadCount === 0 || readIds.has(conv.id))
+    )
+      return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return [conv.username, conv.name, conv.lastMessagePreview]
@@ -657,6 +682,23 @@ export function InstagramInbox({
     demo && messages.length === 0 && selected
       ? (demoMessages[selected.id] ?? [])
       : messages;
+
+  // Open thread at the newest message, like Instagram/WhatsApp.
+  useEffect(() => {
+    const el = threadRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [selected?.id, effectiveMessages.length]);
+
+  // Opening a thread clears its unread badge (server + local).
+  useEffect(() => {
+    if (demo || !selected || selected.unreadCount === 0) return;
+    if (!explicitSelection && window.innerWidth < 768) return;
+    void fetch('/api/instagram/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ conversationId: selected.id }),
+    }).catch(() => undefined);
+  }, [demo, explicitSelection, selected]);
 
   const dayLabel = (iso: string) => {
     const d = new Date(iso);
@@ -750,6 +792,9 @@ export function InstagramInbox({
                 <li key={conv.id}>
                   <Link
                     href={`/instagram?tab=inbox&c=${encodeURIComponent(conv.id)}`}
+                    onClick={() =>
+                      setReadIds((prev) => new Set(prev).add(conv.id))
+                    }
                     aria-current={isSelected ? 'true' : undefined}
                     className="flex min-h-11 items-center gap-3 px-4 py-3 transition-colors hover:bg-[#FFFAF0] max-md:py-2.5 max-md:active:bg-[#FFFAF0]"
                     style={isSelected ? { background: '#EDE4D3' } : undefined}
@@ -758,7 +803,7 @@ export function InstagramInbox({
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <span
-                          className={`truncate text-sm text-[#0B0F0D] max-md:text-[15px] ${conv.unreadCount > 0 ? 'font-bold' : 'font-semibold'}`}
+                          className={`truncate text-sm text-[#0B0F0D] max-md:text-[15px] ${conv.unreadCount > 0 && !readIds.has(conv.id) ? 'font-bold' : 'font-semibold'}`}
                         >
                           {conv.username
                             ? `@${conv.username}`
@@ -766,9 +811,9 @@ export function InstagramInbox({
                         </span>
                         {conv.lastMessageAt && (
                           <span
-                            className={`shrink-0 text-xs ${conv.unreadCount > 0 ? 'font-bold' : 'opacity-60'}`}
+                            className={`shrink-0 text-xs ${conv.unreadCount > 0 && !readIds.has(conv.id) ? 'font-bold' : 'opacity-60'}`}
                             style={
-                              conv.unreadCount > 0
+                              conv.unreadCount > 0 && !readIds.has(conv.id)
                                 ? { color: '#EE2A7B' }
                                 : undefined
                             }
@@ -778,12 +823,12 @@ export function InstagramInbox({
                         )}
                       </span>
                       <span
-                        className={`block truncate text-sm ${conv.unreadCount > 0 ? 'font-semibold text-[#0B0F0D]' : 'opacity-70'}`}
+                        className={`block truncate text-sm ${conv.unreadCount > 0 && !readIds.has(conv.id) ? 'font-semibold text-[#0B0F0D]' : 'opacity-70'}`}
                       >
                         {conv.lastMessagePreview ?? ''}
                       </span>
                     </span>
-                    {conv.unreadCount > 0 && (
+                    {conv.unreadCount > 0 && !readIds.has(conv.id) && (
                       <span
                         aria-label={t('unread', { count: conv.unreadCount })}
                         className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white"
@@ -850,7 +895,7 @@ export function InstagramInbox({
                 )}
               </div>
             </header>
-            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-4 py-4 max-md:bg-[#FFFAF0] max-md:px-3 max-md:py-3">
+            <div ref={threadRef} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-4 py-4 max-md:bg-[#FFFAF0] max-md:px-3 max-md:py-3">
               {effectiveMessages.length === 0 ? (
                 <p className="m-auto text-sm opacity-60">
                   {selected.lastMessagePreview ?? t('selectConversation')}
@@ -1189,6 +1234,8 @@ export function InstagramRules({
         return;
       }
       router.refresh();
+    } catch {
+      setError(t('ruleError'));
     } finally {
       setBusy(false);
     }
@@ -1213,6 +1260,8 @@ export function InstagramRules({
       }
       if (form?.id === rule.id) setForm(null);
       router.refresh();
+    } catch {
+      setError(t('ruleError'));
     } finally {
       setBusy(false);
     }

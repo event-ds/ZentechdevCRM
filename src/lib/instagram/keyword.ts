@@ -83,7 +83,14 @@ export function findMatchingRule(
   rules: readonly IgCommentRule[],
   comment: { text: string; mediaId: string | null }
 ): IgCommentRule | null {
-  for (const rule of rules) {
+  // Specificity first: a media/keyword rule must not be shadowed by
+  // an older any-comment/all-posts rule. Stable within a tier.
+  const specificity = (r: IgCommentRule) =>
+    (r.mediaId ? 2 : 0) + (r.matchType === 'any' ? 0 : 1);
+  const ordered = [...rules].sort(
+    (a, b) => specificity(b) - specificity(a)
+  );
+  for (const rule of ordered) {
     if (!rule.isActive) continue;
     if (rule.mediaId && rule.mediaId !== comment.mediaId) continue;
     if (keywordMatches(comment.text, rule.keyword, rule.matchType)) {

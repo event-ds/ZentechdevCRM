@@ -370,15 +370,14 @@ export async function loadInstagramPageData(
       : null,
   ]);
 
-  const firstError =
-    connRes.error ?? convRes?.error ?? rulesRes?.error ?? eventsRes?.error;
-  if (firstError) {
-    if (isMissingTable(firstError)) return { ...empty, issue: 'table' };
-    console.error(
-      '[instagram] page load failed:',
-      firstError.code ?? 'unknown'
-    );
-    return empty;
+  // Partial failure must not nuke the whole page: one failing query
+  // (e.g. events) previously hid a live connection behind demo data.
+  const errors = [connRes.error, convRes?.error, rulesRes?.error, eventsRes?.error].filter(Boolean);
+  if (errors.some((e) => isMissingTable(e ?? null))) {
+    return { ...empty, issue: 'table' };
+  }
+  for (const e of errors) {
+    console.error('[instagram] page load partial failure:', e?.code ?? 'unknown');
   }
 
   const conversations = ((convRes?.data ?? []) as ConversationJoinedRow[])
@@ -487,6 +486,21 @@ export async function loadMessages(
     .reverse();
 }
 
+export async function markConversationRead(
+  accountId: string,
+  conversationId: string
+): Promise<void> {
+  const { error } = await admin()
+    .from('ig_conversations')
+    .update({ unread_count: 0 })
+    .eq('account_id', accountId)
+    .eq('id', conversationId)
+    .gt('unread_count', 0);
+  if (error && !isMissingTable(error)) {
+    console.error('[instagram] mark read failed:', error.code ?? 'unknown');
+  }
+}
+
 // ---------------------------------------------------------------
 // Graph calls (Unified Login: graph.facebook.com). Errors -> short codes only.
 // ---------------------------------------------------------------
@@ -540,6 +554,7 @@ async function graphGet(
     if (proof) url.searchParams.set('appsecret_proof', proof);
   }
   const res = await fetch(url, {
+    signal: AbortSignal.timeout(10_000),
     cache: 'no-store',
     headers:
       token && authMode !== 'param'
@@ -563,6 +578,7 @@ async function graphPostJson(
   const proof = appSecretProof(token);
   if (proof) url.searchParams.set('appsecret_proof', proof);
   const res = await fetch(url, {
+    signal: AbortSignal.timeout(10_000),
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -588,6 +604,7 @@ async function graphPostForm(
   const proof = appSecretProof(token);
   if (proof) url.searchParams.set('appsecret_proof', proof);
   const res = await fetch(url, {
+    signal: AbortSignal.timeout(10_000),
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -633,6 +650,7 @@ export async function exchangeCodeForLongLivedToken(
       const base = { client_id: appId, client_secret: secret, code: cleanCode };
       const post = (fields: Record<string, string>) => async () => {
         const res = await fetch(`${IG_GRAPH_BASE}/oauth/access_token`, {
+          signal: AbortSignal.timeout(10_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams(fields),
@@ -1237,7 +1255,7 @@ async function loadActiveRules(accountId: string): Promise<IgCommentRule[]> {
     .eq('account_id', accountId)
     .eq('is_active', true)
     .order('created_at', { ascending: true });
-  if (error) return [];
+  if (error) throw new InstagramError('rules_load_failed');
   return ((data ?? []) as RuleRow[]).map(toRule);
 }
 
@@ -1311,9 +1329,20 @@ const PRIVATE_REPLY_LIMIT_PER_HOUR = 600;
 async function processCommentEvent(
   event: Extract<IgWebhookEvent, { kind: 'comment' }>
 ): Promise<void> {
+  // Replies inside a thread must not re-trigger comment-to-DM
+  // (incl. replies under our own public ack).
+  if (event.parentId) return;
   const row = await loadAccountRowByIgUserId(event.igUserId);
   if (!row) {
     console.error('[instagram] comment for unconnected ig account; ignored');
+    return;
+  }
+  // Expired token: do not burn the one-shot claim; reconnect first.
+  if (
+    row.token_expires_at &&
+    new Date(row.token_expires_at).getTime() <= Date.now()
+  ) {
+    console.error('[instagram] token expired; comment deferred, reconnect needed');
     return;
   }
 
@@ -1334,16 +1363,49 @@ async function processCommentEvent(
     })
     .select('id')
     .single();
+  let eventId: string;
   if (claimError || !claimed) {
     if (!isUniqueViolation(claimError)) {
       console.error(
         '[instagram] comment claim failed:',
         claimError?.code ?? 'unknown'
       );
+      return;
     }
-    return;
+    // Redelivery of a previously failed/stuck attempt: re-claim it
+    // (CAS on status) instead of losing the lead forever. Sent /
+    // no_match / ignored stay terminal.
+    const { data: existing } = await admin()
+      .from('ig_comment_events')
+      .select('id, status, private_reply_id, updated_at')
+      .eq('comment_id', event.commentId)
+      .maybeSingle();
+    const ex = existing as {
+      id: string;
+      status: string;
+      private_reply_id: string | null;
+      updated_at: string;
+    } | null;
+    const retryable =
+      ex &&
+      !ex.private_reply_id &&
+      (ex.status === 'failed' ||
+        ex.status === 'rate_limited' ||
+        (ex.status === 'received' &&
+          Date.now() - new Date(ex.updated_at).getTime() > 120_000));
+    if (!retryable || !ex) return;
+    const { data: reclaimed } = await admin()
+      .from('ig_comment_events')
+      .update({ status: 'received', error: null, updated_at: new Date().toISOString() })
+      .eq('id', ex.id)
+      .eq('status', ex.status)
+      .select('id')
+      .maybeSingle();
+    if (!reclaimed) return; // another delivery won the CAS
+    eventId = ex.id;
+  } else {
+    eventId = (claimed as { id: string }).id;
   }
-  const eventId = (claimed as { id: string }).id;
   const finish = async (patch: Record<string, unknown>) => {
     await admin()
       .from('ig_comment_events')
@@ -1352,12 +1414,23 @@ async function processCommentEvent(
   };
 
   // Never DM ourselves for our own comments/replies.
-  if (event.commenterId && event.commenterId === event.igUserId) {
+  if (
+    (event.commenterId && event.commenterId === event.igUserId) ||
+    (event.commenterUsername &&
+      row.username &&
+      event.commenterUsername.toLowerCase() === row.username.toLowerCase())
+  ) {
     await finish({ status: 'ignored' });
     return;
   }
 
-  const rules = await loadActiveRules(row.account_id);
+  let rules: IgCommentRule[];
+  try {
+    rules = await loadActiveRules(row.account_id);
+  } catch {
+    await finish({ status: 'failed', error: 'rules_load_failed' });
+    return;
+  }
   const rule = findMatchingRule(rules, {
     text: event.text,
     mediaId: event.mediaId,

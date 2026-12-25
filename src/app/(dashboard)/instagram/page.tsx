@@ -115,6 +115,15 @@ export default async function InstagramPage({
           {t('title')}
         </h1>
       </div>
+      {statusMessage && (
+        <p
+          className={`mt-3 rounded-2xl border bg-white px-4 py-3 text-sm max-md:mx-4 ${mobileThread ? 'max-md:hidden' : ''}`}
+          style={{ borderColor: SAND }}
+        >
+          {statusMessage}
+        </p>
+      )}
+
       <InstagramTabs
         initialTab={tab}
         navLabel={t('title')}
@@ -163,15 +172,6 @@ export default async function InstagramPage({
           {t('setupPending')}
         </p>
       )}
-      {statusMessage && (
-        <p
-          className={`mt-4 rounded-2xl border bg-white px-4 py-3 text-sm max-md:mx-4 ${mobileThread ? 'max-md:hidden' : ''}`}
-          style={{ borderColor: SAND }}
-        >
-          {statusMessage}
-        </p>
-      )}
-
       {/* ZenDev tools: floating button only — password pop-up holds
           Connect/Reconnect/Disconnect + status/last-sync/API notes. */}
       <InstagramZenDevTools

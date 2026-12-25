@@ -184,6 +184,19 @@ describe('keyword matching', () => {
         mediaId: null,
       })
     ).toBeNull();
+    // Specificity: older any/all rule must not shadow keyword/media rules.
+    expect(
+      findMatchingRule([anyRule, base], { text: 'date', mediaId: '111' })?.id
+    ).toBe('r1');
+    expect(
+      findMatchingRule([anyRule, base, scoped], {
+        text: 'date',
+        mediaId: '999',
+      })?.id
+    ).toBe('r2');
+    expect(
+      findMatchingRule([anyRule, base], { text: 'nice!', mediaId: '111' })?.id
+    ).toBe('r4');
   });
 });
 
