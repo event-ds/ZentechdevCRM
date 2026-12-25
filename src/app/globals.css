@@ -446,3 +446,12 @@ summary:focus-visible {
     animation: none;
   }
 }
+
+/* Vertical-only on phones: landscape phone (short height, coarse
+ * pointer) gets a blocking overlay. Desktop/tablet landscape has a
+ * tall viewport and is unaffected. */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .portrait-lock-overlay {
+    display: flex;
+  }
+}

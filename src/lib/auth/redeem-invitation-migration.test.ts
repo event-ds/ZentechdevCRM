@@ -14,6 +14,8 @@ const tablesWithoutDomainData = new Set([
   "account_invitations",
   "member_presence",
   "pending_message_statuses",
+  // Audit history stays with the original account on invitation redeem.
+  "plan_tier_audit",
 ]);
 
 function accountScopedTables(): Set<string> {

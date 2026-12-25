@@ -146,7 +146,7 @@ export function InstagramTabs({
     <>
       <nav
         aria-label={navLabel}
-        className={`mt-4 flex gap-2 pb-1 max-md:px-4 ${hideNavOnMobile ? 'max-md:hidden' : ''}`}
+        className={`mt-4 flex w-full min-w-0 gap-2 pb-1 max-md:grid max-md:grid-cols-3 max-md:px-4 ${hideNavOnMobile ? 'max-md:hidden' : ''}`}
       >
         {ids.map((id) => (
           <button
@@ -154,7 +154,7 @@ export function InstagramTabs({
             type="button"
             aria-current={tab === id ? 'page' : undefined}
             onClick={() => select(id)}
-            className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-full border px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors max-md:min-w-0 max-md:flex-1 max-md:px-2"
+            className="inline-flex min-h-11 min-w-0 touch-manipulation items-center justify-center rounded-full border px-4 py-2 text-center text-sm leading-tight font-semibold whitespace-nowrap transition-colors max-md:w-full max-md:px-1.5 max-md:text-[13px] max-md:whitespace-normal"
             style={
               tab === id
                 ? { background: FOREST, borderColor: FOREST, color: '#FFFAF0' }
@@ -754,15 +754,18 @@ export function InstagramInbox({
           </h2>
           {demo && <DemoChip />}
         </div>
-        <div className="sticky top-0 z-10 space-y-3 bg-white px-4 pt-3 pb-2 md:hidden">
+        {/* Not sticky: a sticky search bar slid over the tabs/header
+            while scrolling (reported overlap). It now sits in flow,
+            full width, below the Inbox/Comment-to-DM/Trigger tabs. */}
+        <div className="w-full min-w-0 space-y-3 bg-white px-4 pt-3 pb-2 md:hidden">
           {demo && (
             <div className="flex">
               <DemoChip />
             </div>
           )}
-          <div className="relative">
+          <div className="relative w-full min-w-0">
             <Search
-              className="absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 opacity-50"
+              className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 opacity-50"
               aria-hidden
             />
             <input
@@ -770,7 +773,7 @@ export function InstagramInbox({
               onChange={(e) => setSearch(e.target.value)}
               placeholder={tList('searchPlaceholder')}
               aria-label={tList('searchPlaceholder')}
-              className="h-11 w-full touch-manipulation rounded-full bg-[#EDE4D3]/70 pr-4 pl-11 text-base text-[#0B0F0D] outline-none placeholder:opacity-60"
+              className="box-border h-11 w-full min-w-0 touch-manipulation rounded-full bg-[#EDE4D3]/70 pr-4 pl-11 text-base text-[#0B0F0D] outline-none placeholder:opacity-60"
             />
           </div>
           <div className="flex items-center gap-2" role="group">

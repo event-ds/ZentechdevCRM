@@ -36,7 +36,7 @@
   "id": "/",
   "lang": "en",
   "name": "ZenTechDev CRM",
-  "orientation": "any",
+  "orientation": "portrait-primary",
   "scope": "/",
   "short_name": "ZenTechDev",
   "shortcuts": [

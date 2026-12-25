@@ -9,6 +9,7 @@ import { ThemeProvider } from "@/hooks/use-theme";
 import { ThemedToaster } from "@/components/themed-toaster";
 import { AppSplash } from "@/components/pwa/app-splash";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { PortraitLock } from "@/components/pwa/portrait-lock";
 import { ServiceWorkerRegistration } from "@/components/pwa/service-worker-registration";
 import {
   DEFAULT_MODE,
@@ -226,6 +227,7 @@ export default async function RootLayout({
         <NextIntlClientProvider messages={messages} locale={locale}>
           <ThemeProvider>
             <AppSplash />
+            <PortraitLock />
             {children}
             <InstallPrompt />
             <ServiceWorkerRegistration />
