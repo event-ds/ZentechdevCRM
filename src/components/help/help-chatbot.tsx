@@ -1,12 +1,11 @@
 'use client';
 
 /**
- * Floating Muse/Jerry help chatbot — NO tab/nav item, ever.
+ * Floating Duke help chatbot — NO tab/nav item, ever.
  *
- * A round Jerry avatar bubble floats at the bottom (above the
- * mobile bottom nav + safe-area, lifted higher on /inbox so it
- * never covers the composer/sticky CTAs). Tapping it opens a
- * mobile-native pop-up chat panel.
+ * A small (~56px) Duke character floats on screen. Drag it
+ * anywhere (touch/mouse); it snaps to the nearest edge and
+ * remembers its position. Tapping it opens the chat panel.
  *
  * Flow (product rule): AI answers FIRST (Muse brain via
  * /api/help/chat, local knowledge fallback). After each answer
@@ -28,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
 import { createClient } from '@/lib/supabase/client';
 import { normalizePlanTier, type PlanTier } from '@/lib/plan-gate';
+import { DUKE_AVATAR_SRC } from './duke-avatar-data';
 import {
   answerHelp,
   detectLang,
@@ -90,32 +90,15 @@ const COPY = {
   },
 } as const;
 
-/** Round friendly Jerry/Muse face mark (inline SVG, no asset). */
-function JerryAvatar({ className }: { className?: string }) {
+const DUKE_SRC = DUKE_AVATAR_SRC;
+const DUKE_W = 56;
+const DUKE_H = 72;
+const POS_KEY = 'ztd-duke-assistant-pos';
+
+function DukeAvatar({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-      <circle cx="24" cy="24" r="24" fill="var(--primary)" />
-      <circle
-        cx="24"
-        cy="25"
-        r="15"
-        fill="var(--primary-foreground)"
-        opacity="0.16"
-      />
-      <circle cx="18.5" cy="22" r="2.4" fill="var(--primary-foreground)" />
-      <circle cx="29.5" cy="22" r="2.4" fill="var(--primary-foreground)" />
-      <path
-        d="M17.5 28.5c2 2.6 4.2 3.9 6.5 3.9s4.5-1.3 6.5-3.9"
-        fill="none"
-        stroke="var(--primary-foreground)"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-      />
-      <path
-        d="M35.5 8.5l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1z"
-        fill="var(--primary-foreground)"
-      />
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={DUKE_SRC} alt="" aria-hidden="true" draggable={false} className={className} />
   );
 }
 
@@ -133,6 +116,10 @@ export function HelpChatbot() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef<{ dx: number; dy: number; moved: boolean; sx: number; sy: number } | null>(null);
+  const suppressClickRef = useRef(false);
 
   const t = COPY[lang];
 
@@ -276,7 +263,56 @@ export function HelpChatbot() {
     [busy, langMode, plan]
   );
 
-  // Above mobile bottom nav (min-h-14 + safe-area); higher on
+
+  const clampPos = useCallback((x: number, y: number) => ({
+    x: Math.min(Math.max(4, x), Math.max(4, window.innerWidth - DUKE_W - 4)),
+    y: Math.min(Math.max(4, y), Math.max(4, window.innerHeight - DUKE_H - 4)),
+  }), []);
+
+  // Restore saved position; keep on-screen on resize/rotate.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(POS_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as { x?: number; y?: number };
+        if (typeof saved.x === 'number' && typeof saved.y === 'number')
+          setPos(clampPos(saved.x, saved.y));
+      }
+    } catch { /* default corner */ }
+    const onResize = () => setPos((p) => (p ? clampPos(p.x, p.y) : p));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [clampPos]);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    dragRef.current = { dx: e.clientX - rect.left, dy: e.clientY - rect.top, moved: false, sx: e.clientX, sy: e.clientY };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d) return;
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return;
+    d.moved = true;
+    setDragging(true);
+    setPos(clampPos(e.clientX - d.dx, e.clientY - d.dy));
+  };
+  const endDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    setDragging(false);
+    if (!d?.moved) return;
+    suppressClickRef.current = true;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const snapped = clampPos(
+      rect.left + DUKE_W / 2 < window.innerWidth / 2 ? 8 : window.innerWidth - DUKE_W - 8,
+      rect.top
+    );
+    setPos(snapped);
+    try { localStorage.setItem(POS_KEY, JSON.stringify(snapped)); } catch { /* private mode */ }
+  };
+
+  // Default corner: above mobile bottom nav (min-h-14 + safe-area); higher on
   // /inbox so the composer/send CTA is never covered. Desktop:
   // plain bottom-right. No nav/tab item is added anywhere.
   const onInbox = pathname?.startsWith('/inbox');
@@ -289,21 +325,29 @@ export function HelpChatbot() {
 
   return (
     <>
-      {/* Floating Jerry avatar bubble (only entry point; no tab) */}
+      {/* Small floating Duke character: drag anywhere, tap to chat. No label. */}
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (suppressClickRef.current) { suppressClickRef.current = false; return; }
+          setOpen((v) => !v);
+        }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
         aria-label={open ? 'Close chat' : 'Open chat'}
         aria-expanded={open}
+        style={pos ? { left: pos.x, top: pos.y, width: DUKE_W, height: DUKE_H } : { width: DUKE_W, height: DUKE_H }}
         className={cn(
-          'fixed right-4 z-40 flex h-11 w-11 touch-manipulation items-center justify-center overflow-hidden rounded-full shadow-lg transition-transform select-none active:scale-95',
-          'bg-primary text-primary-foreground hover:bg-primary-hover',
+          'fixed z-40 flex touch-none items-center justify-center select-none',
+          'drop-shadow-[0_6px_14px_rgba(0,0,0,0.35)]',
           'focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2',
-          'sm:right-6',
-          bubbleBottom
+          dragging ? 'cursor-grabbing scale-105' : 'cursor-grab transition-[left,top,transform] duration-200 active:scale-95',
+          !pos && cn('right-3 sm:right-5', bubbleBottom)
         )}
       >
-        <JerryAvatar className="h-11 w-11 shrink-0" />
+        <DukeAvatar className="pointer-events-none h-full w-full object-contain" />
       </button>
 
       {open && (
@@ -318,7 +362,7 @@ export function HelpChatbot() {
         >
           {/* Header */}
           <header className="border-border flex shrink-0 items-center gap-3 border-b px-4 py-3">
-            <JerryAvatar className="h-10 w-10 shrink-0" />
+            <DukeAvatar className="h-11 w-9 shrink-0 object-contain" />
             <div className="min-w-0 flex-1">
               <p className="text-foreground truncate text-sm font-semibold">
                 {t.subtitle} · Plan {plan}
