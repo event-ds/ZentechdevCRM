@@ -1,0 +1,156 @@
+{
+  "channels": [
+    {
+      "name": "Email",
+      "sent": 91
+    },
+    {
+      "name": "Instagram DM",
+      "sent": 29
+    },
+    {
+      "name": "WhatsApp",
+      "sent": 14
+    },
+    {
+      "name": "Facebook DM",
+      "sent": 0
+    }
+  ],
+  "closes": {
+    "deadline": "15 Jan 2027",
+    "done": 0,
+    "target": 12
+  },
+  "dailyTargetNew": 65,
+  "followUpsDue": [
+    {
+      "count": 27,
+      "date": "26 Dec"
+    },
+    {
+      "count": 26,
+      "date": "27 Dec"
+    },
+    {
+      "count": 4,
+      "date": "28 Dec"
+    },
+    {
+      "count": 8,
+      "date": "29 Dec"
+    },
+    {
+      "count": 8,
+      "date": "31 Dec"
+    }
+  ],
+  "nextActions": [
+    "26 Dec 3:30–4:30 PM IST: outreach approval window (all cards parallel)",
+    "26 Dec 5:00 PM IST: dono Reels approve (aaj 5:50 PM + kal 8:00 AM)",
+    "26 Dec 6:00 PM IST: Patidar Hospital manager call (Rakesh Patidar)",
+    "France 23 new: 17 email + 6 Instagram, Sustraia first",
+    "UAE 10 follow-ups evening (separate from 65 new)",
+    "Facebook USA/UK 15+ new with preview attached"
+  ],
+  "pipeline": [
+    {
+      "count": 90,
+      "stage": "New outreach"
+    },
+    {
+      "count": 0,
+      "stage": "Replied (human)"
+    },
+    {
+      "count": 0,
+      "stage": "Demo booked"
+    },
+    {
+      "count": 0,
+      "stage": "Closed"
+    }
+  ],
+  "regions": [
+    {
+      "leads": 42,
+      "name": "UAE"
+    },
+    {
+      "leads": 28,
+      "name": "France"
+    },
+    {
+      "leads": 15,
+      "name": "India"
+    },
+    {
+      "leads": 5,
+      "name": "Other foreign"
+    },
+    {
+      "leads": 0,
+      "name": "Facebook USA/UK"
+    }
+  ],
+  "replies": {
+    "auto": 5,
+    "bouncedAddresses": 8,
+    "demosBooked": 0,
+    "human": 0,
+    "optOuts": 1
+  },
+  "replyTeam": {
+    "interval": "Every 15 minutes",
+    "lastCheck": "25 Dec 10:56 PM IST",
+    "status": "No new human lead replies"
+  },
+  "today": {
+    "followUps": 5,
+    "label": "25 Dec",
+    "newOutreach": 25,
+    "note": "India 10 IG new + UAE 10 WhatsApp new (user-sent) + 5 India follow-ups. France silent (Christmas)."
+  },
+  "tomorrow": {
+    "facebook": 15,
+    "followUpsSeparate": 10,
+    "france": 23,
+    "india": 14,
+    "label": "26 Dec plan",
+    "newOutreach": 65,
+    "uae": 13
+  },
+  "totals": {
+    "emailsSent": 91,
+    "note": "Tally at 24 Dec 4:14 PM IST; emails since 22 Dec incl. duplicates. Needs refresh before quoting externally.",
+    "touches": 113,
+    "uniqueLeads": 90
+  },
+  "updated": "25 Dec 2026, 11:59 PM IST",
+  "todos": [
+    {
+      "id": "patidar-manager-call-26dec-1800",
+      "title": "Patidar Hospital manager call — 26 Dec 6:00 PM",
+      "detail": "Rakesh Patidar ke saath call. Website + quotation ready hai. Domain final call ke baad decide hoga.",
+      "due": "26 Dec 2026, 6:00 PM IST",
+      "priority": "high",
+      "status": "pending"
+    },
+    {
+      "id": "youtube-phone-verification",
+      "title": "YouTube phone verification karo",
+      "detail": "Upload Mechanics channel ke liye — custom thumbnails aur 15-min se lambe videos unlock honge.",
+      "due": "Jaldi",
+      "priority": "medium",
+      "status": "pending"
+    },
+    {
+      "id": "install-zendash",
+      "title": "ZenDash app install / reinstall karo",
+      "detail": "Chrome me ZenDash kholo, Install app dabao — naya naam aur CRM logo dikhna chahiye.",
+      "due": "Aaj",
+      "priority": "medium",
+      "status": "pending"
+    }
+  ]
+}
