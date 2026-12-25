@@ -84,7 +84,7 @@ export function Header({ unreadNotifications = 0 }: HeaderProps = {}) {
     "U";
 
   return (
-    <header className="shell-topbar border-border bg-card/80 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b px-3 pt-[env(safe-area-inset-top)] backdrop-blur sm:px-4 lg:min-h-16 lg:px-6">
+    <header className="shell-topbar border-border touch-none bg-card/80 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b px-3 pt-[env(safe-area-inset-top)] backdrop-blur sm:px-4 lg:min-h-16 lg:px-6">
       {/* Mobile top app bar: brand mark + name, page title beneath.
           Desktop: the sidebar carries the brand, so title only. */}
       <div className="flex min-w-0 items-center gap-2.5">

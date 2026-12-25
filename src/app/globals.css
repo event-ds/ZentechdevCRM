@@ -305,6 +305,20 @@ h4 {
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* Match the active mode behind the shell so any overscroll /
+   * safe-area strip is the app background, never a black band
+   * (the critical first-paint style in layout.tsx is Obsidian). */
+  background: var(--background);
+}
+
+html,
+body {
+  height: 100%;
+  /* Native-app shell: dragging on the header/footer must not chain
+   * into document scroll / pull-to-refresh and drag the whole UI
+   * down revealing a blank strip. Inner scrollers (main, sheets,
+   * chat) opt back in with their own overflow + overscroll rules. */
+  overscroll-behavior: none;
 }
 
 body {
@@ -312,6 +326,14 @@ body {
    * shell chrome; clip (not hidden) keeps position: sticky working. */
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* The dashboard <main> is the one vertical scroller. pan-y keeps
+ * vertical swipes scrolling content while horizontal gestures and
+ * edge overscroll never move the shell. */
+.shell-main {
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Visible keyboard focus everywhere in the shell, even where a

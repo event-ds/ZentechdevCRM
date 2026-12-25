@@ -29,7 +29,7 @@ function DashboardSkeleton() {
   const t = useTranslations("DashboardShell");
   return (
     <div
-      className="bg-background flex h-dvh overflow-hidden"
+      className="bg-background fixed inset-0 flex h-dvh overflow-hidden"
       role="status"
       aria-label={t("loading")}
     >
@@ -118,7 +118,7 @@ function DashboardShellContent({ children }: { children: React.ReactNode }) {
     // h-dvh (not h-screen) so iOS Safari's collapsing URL bar doesn't
     // clip the bottom nav; min-w-0 + overflow-x-clip keep 360–430px
     // viewports free of horizontal scroll from shell chrome.
-    <div className="bg-background flex h-dvh overflow-hidden">
+    <div className="bg-background fixed inset-0 flex h-dvh overflow-hidden">
       {/* Reports this tab's online/away presence once we know a user is
           signed in. Headless — renders nothing. */}
       <PresenceHeartbeat />
@@ -138,7 +138,7 @@ function DashboardShellContent({ children }: { children: React.ReactNode }) {
             breathing room at the end of scroll. */}
         <main
           ref={mainRef}
-          className="shell-main min-w-0 flex-1 overflow-x-clip overflow-y-auto overscroll-contain px-4 pt-4 pb-6 sm:px-6 sm:pt-6 lg:pb-8"
+          className="shell-main min-w-0 flex-1 overflow-x-clip overflow-y-auto overscroll-none px-4 pt-4 pb-6 sm:px-6 sm:pt-6 lg:pb-8"
         >
           {/* Above every page: writes are being rejected and here's why.
               Renders nothing unless the account/role failed to resolve. */}

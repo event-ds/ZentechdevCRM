@@ -76,7 +76,7 @@ export function MobileBottomNav({
     <>
       <nav
         aria-label={t("primaryNav")}
-        className="border-border bg-card/95 shrink-0 border-t pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-[0_-8px_24px_rgb(11_15_13/0.08)] backdrop-blur lg:hidden"
+        className="border-border bg-card/95 shrink-0 touch-none select-none border-t pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-[0_-8px_24px_rgb(11_15_13/0.08)] backdrop-blur lg:hidden"
       >
         <ul className="mx-auto grid max-w-xl grid-cols-5 px-1">
           {mobilePrimaryItems.map((item) => {
@@ -191,7 +191,7 @@ export function MobileBottomNav({
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
         <SheetContent
           side="bottom"
-          className="border-border bg-popover text-popover-foreground max-h-[88dvh] gap-0 overflow-y-auto rounded-t-3xl pt-2 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]"
+          className="border-border bg-popover text-popover-foreground max-h-[88dvh] gap-0 overflow-y-auto overscroll-contain rounded-t-3xl pt-2 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]"
         >
           {/* Drag-handle affordance */}
           <span
