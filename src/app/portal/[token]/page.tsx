@@ -4,6 +4,7 @@ import {
   formatDate,
   formatMoney,
   getPortalByToken,
+  safeDecodeToken,
   pickNum,
   pickStr,
   type Row,
@@ -45,7 +46,7 @@ export default async function PortalPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const portal = await getPortalByToken(decodeURIComponent(token));
+  const portal = await getPortalByToken(safeDecodeToken(token));
 
   if (!portal) {
     return (
@@ -62,7 +63,7 @@ export default async function PortalPage({
   const { quotation: quote, payments, tasks, paidTotal, balance } = portal;
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-2xl overflow-x-hidden px-4 py-10 break-words sm:px-6">
       <header>
         <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
           Client portal
@@ -137,6 +138,9 @@ export default async function PortalPage({
                       pickNum(p, ['amount', 'paid_amount']),
                       quote.currency
                     )}
+                    {status !== 'paid' && (pickStr(p, ['payment_link', 'upi_link'])) ? (
+                      <a href={pickStr(p, ['payment_link', 'upi_link'])!} className="mt-1 inline-block rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Pay now</a>
+                    ) : null}
                     <span
                       className={`block text-xs font-medium ${
                         status === 'paid'

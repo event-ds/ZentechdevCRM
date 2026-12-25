@@ -6,6 +6,7 @@ import {
   formatMoney,
   getQuotationByToken,
   respondToQuotation,
+  safeDecodeToken,
 } from '@/lib/plan3/public';
 
 /**
@@ -43,7 +44,7 @@ export default async function QuotePage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const quote = await getQuotationByToken(decodeURIComponent(token));
+  const quote = await getQuotationByToken(safeDecodeToken(token));
   if (!quote) return <NotFound />;
 
   const decidable =
@@ -51,13 +52,13 @@ export default async function QuotePage({
 
   async function accept() {
     'use server';
-    await respondToQuotation(decodeURIComponent(token), 'accepted');
+    await respondToQuotation(safeDecodeToken(token), 'accepted');
     revalidatePath(`/quote/${token}`);
   }
 
   async function decline() {
     'use server';
-    await respondToQuotation(decodeURIComponent(token), 'declined');
+    await respondToQuotation(safeDecodeToken(token), 'declined');
     revalidatePath(`/quote/${token}`);
   }
 

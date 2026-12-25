@@ -7,6 +7,8 @@ import { Check, Copy, ExternalLink, Link2, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/hooks/use-auth';
+import { createClient } from '@/lib/supabase/client';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import {
@@ -17,6 +19,7 @@ import {
   money,
   num,
   quotationItems,
+  portalUrl,
   quoteUrl,
   upiPayLink,
   type Payment,
@@ -64,6 +67,7 @@ export function QuotationsTab({
   mutations: StudioMutations;
   defaultCurrency: string;
 }) {
+  const { accountId } = useAuth();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -150,6 +154,22 @@ export function QuotationsTab({
     const ok = await mutations.update('quotations', q.id, { status });
     setBusyId(null);
     if (ok) toast.success(`Marked ${status}`);
+  };
+
+
+  const copyPortalLink = async (q: Quotation) => {
+    if (!accountId) { toast.error('Account still loading'); return; }
+    setBusyId(q.id);
+    const supabase = createClient();
+    const { data: existing } = await supabase.from('plan3_portal_links').select('token').eq('account_id', accountId).eq('quotation_id', q.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    let token = (existing as { token?: string } | null)?.token;
+    if (!token) {
+      const { data, error } = await supabase.from('plan3_portal_links').insert({ account_id: accountId, quotation_id: q.id, contact_id: q.contact_id ?? null }).select('token').single();
+      if (error) { setBusyId(null); toast.error(`Portal link failed: ${error.message}`); return; }
+      token = (data as { token: string }).token;
+    }
+    setBusyId(null);
+    await copyWithToast(portalUrl(token), 'Client portal link');
   };
 
   const summary = useMemo(() => {
@@ -484,6 +504,9 @@ export function QuotationsTab({
                       WhatsApp to client
                     </Button>
                   ) : null}
+                  <Button type="button" variant="outline" size="sm" disabled={busyId === q.id} onClick={() => copyPortalLink(q)}>
+                    <Link2 aria-hidden /> Client portal link
+                  </Button>
                   {status === 'draft' ? (
                     <Button
                       type="button"

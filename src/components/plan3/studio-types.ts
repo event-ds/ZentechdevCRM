@@ -29,6 +29,7 @@ export interface QuotationItem {
 export interface Quotation {
   id: string;
   account_id?: string | null;
+  contact_id?: string | null;
   title?: string | null;
   client_name?: string | null;
   client_phone?: string | null;
@@ -254,6 +255,11 @@ export function makePublicToken(): string {
 export function quoteUrl(token: string): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   return `${origin}/quote/${token}`;
+}
+
+export function portalUrl(token: string): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  return `${origin}/portal/${token}`;
 }
 
 /**

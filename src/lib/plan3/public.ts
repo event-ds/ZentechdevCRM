@@ -29,7 +29,7 @@ import { timingSafeEqual } from 'node:crypto';
  *                      revoked_at
  *   plan3_payments     quotation_id, label, amount, due_date, status,
  *                      paid_at
- *   plan3_tasks        quotation_id, title, due_date, status
+ *   plan3_event_tasks  quotation_id, title, due_date, status
  *   plan3_date_holds   account_id, quotation_id, event_date, status
  *   plan3_settings     account_id, missed_call_enabled
  *   plan3_followups    account_id, contact_id, quotation_id, kind,
@@ -233,6 +233,18 @@ export function formatDate(value: string | null): string | null {
   });
 }
 
+
+/** Plan 3 gate for public links: downgraded accounts lose portal/quote. */
+async function accountIsPlan3(db: SupabaseClient, accountId: string | null): Promise<boolean> {
+  if (!accountId) return false;
+  const { data, error } = await db.from('accounts').select('plan_tier').eq('id', accountId).maybeSingle();
+  if (error) return false;
+  return Number((data as Row | null)?.['plan_tier']) >= 3;
+}
+export function safeDecodeToken(token: string): string {
+  try { return decodeURIComponent(token); } catch { return token; }
+}
+
 // ------------------------------------------------------------------
 // Quotations
 // ------------------------------------------------------------------
@@ -279,7 +291,7 @@ function normalizeItems(raw: unknown): QuoteItem[] {
         (qty !== null && unitPrice !== null ? qty * unitPrice : unitPrice);
       return {
         name:
-          pickStr(i, ['name', 'title', 'item', 'service', 'description']) ??
+          pickStr(i, ['name', 'label', 'title', 'item', 'service', 'description']) ??
           'Item',
         detail: pickStr(i, ['detail', 'details', 'note', 'notes']),
         qty,
@@ -327,7 +339,7 @@ export function toQuotationView(row: Row, items: QuoteItem[]): QuotationView {
     title: pickStr(row, ['title', 'name']) ?? 'Quotation',
     clientName: pickStr(row, ['client_name', 'customer_name', 'name']),
     eventDate: pickStr(row, ['event_date', 'date']),
-    eventLocation: pickStr(row, ['event_location', 'location', 'venue']),
+    eventLocation: pickStr(row, ['event_location', 'location', 'venue', 'city']),
     currency: pickStr(row, ['currency']) ?? 'INR',
     items,
     subtotal,
@@ -361,6 +373,7 @@ export async function getQuotationByToken(
     'token',
   ]);
   if (!row) return null;
+  if (!(await accountIsPlan3(db, pickStr(row, ['account_id'])))) return null;
 
   const status = (pickStr(row, ['status']) ?? '').toLowerCase();
   const id = pickStr(row, ['id']);
@@ -404,6 +417,7 @@ export async function respondToQuotation(
     'token',
   ]);
   if (!row) return { ok: false, status: 'not_found', dateHoldCreated: false, error: 'not_found' };
+  if (!(await accountIsPlan3(db, pickStr(row, ['account_id'])))) return { ok: false, status: 'not_found', dateHoldCreated: false, error: 'not_found' };
 
   const id = pickStr(row, ['id']) ?? '';
   const status = (pickStr(row, ['status']) ?? '').toLowerCase();
@@ -487,15 +501,21 @@ export async function getPortalByToken(token: string): Promise<PortalView | null
     .maybeSingle();
   if (error || !data) return null;
   const row = data as Row;
+  const linkAccount = pickStr(link, ['account_id']);
+  if (linkAccount && pickStr(row, ['account_id']) !== linkAccount) return null;
+  if (!(await accountIsPlan3(db, linkAccount ?? pickStr(row, ['account_id'])))) return null;
 
   const [items, payments, tasks] = await Promise.all([
     loadQuotationItems(db, row),
     fetchByFk(db, 'plan3_payments', 'quotation_id', quotationId),
-    fetchByFk(db, 'plan3_tasks', 'quotation_id', quotationId),
+    fetchByFk(db, 'plan3_event_tasks', 'quotation_id', quotationId),
   ]);
 
+  const acct = pickStr(row, ['account_id']);
+  const ownPayments = payments.filter((x) => !acct || pickStr(x, ['account_id']) === acct);
+  const ownTasks = tasks.filter((x) => !acct || pickStr(x, ['account_id']) === acct);
   const quotation = toQuotationView(row, items);
-  const paidTotal = payments
+  const paidTotal = ownPayments
     .filter((p) => {
       const s = (pickStr(p, ['status']) ?? '').toLowerCase();
       return s === 'paid' || s === 'completed' || Boolean(pickStr(p, ['paid_at']));
@@ -504,8 +524,8 @@ export async function getPortalByToken(token: string): Promise<PortalView | null
 
   return {
     quotation,
-    payments,
-    tasks,
+    payments: ownPayments,
+    tasks: ownTasks,
     paidTotal,
     balance: quotation.total !== null ? quotation.total - paidTotal : null,
   };
