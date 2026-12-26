@@ -2,11 +2,11 @@
   "channels": [
     {
       "name": "Email",
-      "sent": 91
+      "sent": 116
     },
     {
       "name": "Instagram DM",
-      "sent": 29
+      "sent": 39
     },
     {
       "name": "WhatsApp",
@@ -46,10 +46,10 @@
     }
   ],
   "nextActions": [
-    "26 Dec 3:30-4:30 PM IST: outreach approval — 30 new + 30 follow-ups pack pending",
-    "Reel ZTD-006 aaj subah published",
+    "WhatsApp 20 taps pending — 5 har 30 min (UAE 15 + India 5), 5:00 Reels aur 6:00 Patidar par pause",
     "26 Dec 5:00 PM IST: ZTD-007 (aaj 5:50 PM) + extra staff reel (kal 8:00 AM) approve karo",
     "26 Dec 6:00 PM IST: Patidar Hospital manager call",
+    "Decisions: Facebook closed groups join? Vrindaa DM ya call? Penta Realty tap hua tha?",
     "Clients 0/12 · Human replies 0 · Demos 0"
   ],
   "pipeline": [
@@ -94,21 +94,21 @@
   ],
   "replies": {
     "auto": 5,
-    "bouncedAddresses": 8,
+    "bouncedAddresses": 9,
     "demosBooked": 0,
     "human": 0,
     "optOuts": 1
   },
   "replyTeam": {
     "interval": "Every 15 minutes",
-    "lastCheck": "26 Dec 12:00 PM IST",
-    "status": "No new human lead replies"
+    "lastCheck": "26 Dec 3:31 PM IST",
+    "status": "No new human lead replies; 1 bounce today"
   },
   "today": {
     "label": "26 Dec",
-    "newOutreach": 0,
-    "followUps": 0,
-    "note": "Kal 25 Dec corrected: 20/65 NEW (25 nahi) + 5 follow-ups alag. Aaj pack ready: 30 new + 30 follow-ups, 3:30 PM approval pending — abhi sent 0."
+    "newOutreach": 18,
+    "followUps": 42,
+    "note": "Aaj total 60 touches = 18 NEW + 42 follow-ups (65 NEW target pura nahi). Sent verified 35: India IG 4 + email 8 = 12, France email 17 + IG 6 = 23. WhatsApp 20 taps tumhare pending (5 har 30 min). 1 bounce (Investo Realtys domain nahi mila, suppress). Liperli France email possible duplicate flag. Kal 25 Dec corrected 20/65 NEW."
   },
   "tomorrow": {
     "label": "27 Dec plan",
@@ -125,13 +125,13 @@
     "touches": 113,
     "uniqueLeads": 90
   },
-  "updated": "26 Dec 2026, 3:28 PM IST",
+  "updated": "26 Dec 2026, 3:35 PM IST",
   "todos": [
     {
-      "id": "outreach-approval-26dec-1530",
-      "title": "Outreach approvals — 26 Dec 3:30 PM",
-      "detail": "30 new + 30 follow-ups pack approval pending hai.",
-      "due": "26 Dec 2026, 3:30 PM IST",
+      "id": "whatsapp-taps-26dec",
+      "title": "WhatsApp 20 taps — 5 har 30 min",
+      "detail": "UAE 15 + India 5 links ready hai. Replies check karke tap karo, stop = suppress.",
+      "due": "26 Dec 2026, shaam",
       "priority": "high",
       "status": "pending"
     },
