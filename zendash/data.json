@@ -18,9 +18,9 @@
     }
   ],
   "closes": {
-    "deadline": "15 Jan 2027",
     "done": 0,
-    "target": 12
+    "target": 12,
+    "deadline": "15 Jan 2027"
   },
   "dailyTargetNew": 65,
   "followUpsDue": [
@@ -46,12 +46,11 @@
     }
   ],
   "nextActions": [
-    "26 Dec 3:30–4:30 PM IST: outreach approval window (all cards parallel)",
-    "26 Dec 5:00 PM IST: dono Reels approve (aaj 5:50 PM + kal 8:00 AM)",
-    "26 Dec 6:00 PM IST: Patidar Hospital manager call (Rakesh Patidar)",
-    "France 23 new: 17 email + 6 Instagram, Sustraia first",
-    "UAE 10 follow-ups evening (separate from 65 new)",
-    "Facebook USA/UK 15+ new with preview attached"
+    "26 Dec 3:30-4:30 PM IST: outreach approval — 30 new + 30 follow-ups pack pending",
+    "Reel ZTD-006 aaj subah published",
+    "26 Dec 5:00 PM IST: ZTD-007 (aaj 5:50 PM) + extra staff reel (kal 8:00 AM) approve karo",
+    "26 Dec 6:00 PM IST: Patidar Hospital manager call",
+    "Clients 0/12 · Human replies 0 · Demos 0"
   ],
   "pipeline": [
     {
@@ -102,23 +101,23 @@
   },
   "replyTeam": {
     "interval": "Every 15 minutes",
-    "lastCheck": "25 Dec 10:56 PM IST",
+    "lastCheck": "26 Dec 12:00 PM IST",
     "status": "No new human lead replies"
   },
   "today": {
-    "followUps": 5,
-    "label": "25 Dec",
-    "newOutreach": 25,
-    "note": "India 10 IG new + UAE 10 WhatsApp new (user-sent) + 5 India follow-ups. France silent (Christmas)."
+    "label": "26 Dec",
+    "newOutreach": 0,
+    "followUps": 0,
+    "note": "Kal 25 Dec corrected: 20/65 NEW (25 nahi) + 5 follow-ups alag. Aaj pack ready: 30 new + 30 follow-ups, 3:30 PM approval pending — abhi sent 0."
   },
   "tomorrow": {
-    "facebook": 15,
-    "followUpsSeparate": 10,
-    "france": 23,
-    "india": 14,
-    "label": "26 Dec plan",
-    "newOutreach": 65,
-    "uae": 13
+    "label": "27 Dec plan",
+    "newOutreach": 3,
+    "france": 3,
+    "india": 0,
+    "uae": 0,
+    "facebook": 0,
+    "followUpsSeparate": 0
   },
   "totals": {
     "emailsSent": 91,
@@ -126,8 +125,24 @@
     "touches": 113,
     "uniqueLeads": 90
   },
-  "updated": "25 Dec 2026, 11:59 PM IST",
+  "updated": "26 Dec 2026, 3:28 PM IST",
   "todos": [
+    {
+      "id": "outreach-approval-26dec-1530",
+      "title": "Outreach approvals — 26 Dec 3:30 PM",
+      "detail": "30 new + 30 follow-ups pack approval pending hai.",
+      "due": "26 Dec 2026, 3:30 PM IST",
+      "priority": "high",
+      "status": "pending"
+    },
+    {
+      "id": "reels-approval-26dec-1700",
+      "title": "Dono Reels approve — 26 Dec 5:00 PM",
+      "detail": "ZTD-007 aaj 5:50 PM + extra staff reel kal 8:00 AM. ZTD-006 subah publish ho chuka.",
+      "due": "26 Dec 2026, 5:00 PM IST",
+      "priority": "high",
+      "status": "pending"
+    },
     {
       "id": "patidar-manager-call-26dec-1800",
       "title": "Patidar Hospital manager call — 26 Dec 6:00 PM",
