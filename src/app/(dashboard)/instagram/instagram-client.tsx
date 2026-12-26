@@ -146,7 +146,7 @@ export function InstagramTabs({
     <>
       <nav
         aria-label={navLabel}
-        className={`mt-4 flex w-full min-w-0 gap-2 pb-1 max-md:grid max-md:grid-cols-3 max-md:px-4 ${hideNavOnMobile ? 'max-md:hidden' : ''}`}
+        className={`mt-3 grid w-full max-w-xl min-w-0 grid-cols-3 gap-2 max-md:max-w-none max-md:px-4 ${hideNavOnMobile ? 'max-md:hidden' : ''}`}
       >
         {ids.map((id) => (
           <button
@@ -154,7 +154,7 @@ export function InstagramTabs({
             type="button"
             aria-current={tab === id ? 'page' : undefined}
             onClick={() => select(id)}
-            className="inline-flex min-h-11 min-w-0 touch-manipulation items-center justify-center rounded-full border px-4 py-2 text-center text-sm leading-tight font-semibold whitespace-nowrap transition-colors max-md:w-full max-md:px-1.5 max-md:text-[13px] max-md:whitespace-normal"
+            className="inline-flex h-11 min-w-0 touch-manipulation items-center justify-center truncate rounded-full border px-2 text-center text-sm leading-none font-semibold whitespace-nowrap transition-colors max-md:text-[13px]"
             style={
               tab === id
                 ? { background: FOREST, borderColor: FOREST, color: '#FFFAF0' }
@@ -312,7 +312,7 @@ export function InstagramControls({
 
 /**
  * ZenDev tools — the ONLY entry point on the client Instagram tab:
- * a floating button (above the mobile bottom nav) opening a pop-up.
+ * a lock-icon button beside the Instagram headline opening a pop-up.
  * The pop-up is password-gated with the existing ZenDev session
  * (/api/zendev/status + /api/zendev/unlock); only after unlocking
  * does it show Connect/Reconnect/Disconnect + connection status.
@@ -394,11 +394,11 @@ export function InstagramZenDevTools({
         type="button"
         onClick={() => void openPopup()}
         aria-label={t('zendevTools')}
-        className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-semibold text-[#FFFAF0] shadow-lg md:right-6 md:bottom-6"
-        style={{ background: FOREST }}
+        title={t('zendevTools')}
+        className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full border bg-white shadow-sm transition-transform active:scale-95"
+        style={{ borderColor: SAND, color: FOREST }}
       >
-        <Lock className="h-4 w-4" aria-hidden />
-        {t('zendevTools')}
+        <Lock className="h-5 w-5" aria-hidden />
       </button>
 
       {open && (
@@ -742,7 +742,7 @@ export function InstagramInbox({
     <div className="grid w-full min-w-0 grid-cols-1 gap-4 max-md:gap-0 lg:h-[calc(100dvh-15rem)] lg:min-h-[24rem] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section
         aria-label={t('conversationsTitle')}
-        className={`min-w-0 overflow-hidden rounded-2xl border bg-white max-md:overflow-visible max-md:rounded-none max-md:border-0 max-md:pb-24 lg:min-h-0 lg:overflow-y-auto ${explicitSelection ? 'max-md:hidden' : ''}`}
+        className={`min-w-0 overflow-hidden rounded-2xl border bg-white max-md:overflow-visible max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:pb-8 lg:min-h-0 lg:overflow-y-auto ${explicitSelection ? 'max-md:hidden' : ''}`}
         style={{ borderColor: SAND }}
       >
         <div className="flex items-center gap-2 px-4 py-3 max-md:hidden">
@@ -757,12 +757,7 @@ export function InstagramInbox({
         {/* Not sticky: a sticky search bar slid over the tabs/header
             while scrolling (reported overlap). It now sits in flow,
             full width, below the Inbox/Comment-to-DM/Trigger tabs. */}
-        <div className="w-full min-w-0 space-y-3 bg-white px-4 pt-3 pb-2 md:hidden">
-          {demo && (
-            <div className="flex">
-              <DemoChip />
-            </div>
-          )}
+        <div className="w-full min-w-0 space-y-3 px-4 pt-1 pb-3 md:hidden">
           <div className="relative w-full min-w-0">
             <Search
               className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 opacity-50"
@@ -773,7 +768,7 @@ export function InstagramInbox({
               onChange={(e) => setSearch(e.target.value)}
               placeholder={tList('searchPlaceholder')}
               aria-label={tList('searchPlaceholder')}
-              className="box-border h-11 w-full min-w-0 touch-manipulation rounded-full bg-[#EDE4D3]/70 pr-4 pl-11 text-base text-[#0B0F0D] outline-none placeholder:opacity-60"
+              className="box-border h-11 w-full min-w-0 touch-manipulation rounded-full border bg-white pr-4 pl-11 text-base text-[#0B0F0D] shadow-sm outline-none placeholder:opacity-60" style={{ borderColor: SAND }}
             />
           </div>
           <div className="flex items-center gap-2" role="group">
@@ -787,7 +782,7 @@ export function InstagramInbox({
                 style={
                   chip === value
                     ? { background: PINE, color: '#FFFAF0' }
-                    : { background: '#EDE4D3', color: FOREST }
+                    : { background: '#FFFFFF', color: FOREST, boxShadow: 'inset 0 0 0 1px #D9C7A3' }
                 }
               >
                 {value === 'all' ? tList('filterAll') : tList('filterUnread')}
@@ -798,7 +793,7 @@ export function InstagramInbox({
         {visibleConversations.length === 0 ? (
           <p className="px-4 pb-4 text-sm opacity-70">{t('noConversations')}</p>
         ) : (
-          <ul className="divide-y" style={{ borderColor: '#EDE4D3' }}>
+          <ul className="divide-y max-md:space-y-2 max-md:divide-y-0 max-md:px-4" style={{ borderColor: '#EDE4D3' }}>
             {visibleConversations.map((conv) => {
               const isSelected = selected?.id === conv.id;
               return (
@@ -809,8 +804,8 @@ export function InstagramInbox({
                       setReadIds((prev) => new Set(prev).add(conv.id))
                     }
                     aria-current={isSelected ? 'true' : undefined}
-                    className="flex min-h-11 items-center gap-3 px-4 py-3 transition-colors hover:bg-[#FFFAF0] max-md:py-2.5 max-md:active:bg-[#FFFAF0]"
-                    style={isSelected ? { background: '#EDE4D3' } : undefined}
+                    className={`flex min-h-11 items-center gap-3 px-4 py-3 transition-colors hover:bg-[#FFFAF0] max-md:rounded-2xl max-md:border max-md:bg-white max-md:py-3 max-md:shadow-sm max-md:active:bg-[#FFFAF0] ${isSelected ? 'md:bg-[#EDE4D3]' : ''}`}
+                    style={{ borderColor: SAND }}
                   >
                     <IgAvatar
                       label={igContactDisplayName(conv)}

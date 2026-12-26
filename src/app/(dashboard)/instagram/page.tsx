@@ -109,11 +109,25 @@ export default async function InstagramPage({
       style={{ background: '#FFFAF0', color: '#0B0F0D' }}
     >
       <div
-        className={`flex flex-wrap items-center gap-3 max-md:px-4 max-md:pt-4 ${mobileThread ? 'max-md:hidden' : ''}`}
+        className={`flex items-center justify-between gap-3 max-md:px-4 max-md:pt-3 ${mobileThread ? 'max-md:hidden' : ''}`}
       >
-        <h1 className="text-2xl font-bold" style={{ color: FOREST }}>
+        <h1
+          className="min-w-0 truncate text-2xl font-bold max-md:text-xl"
+          style={{ color: FOREST }}
+        >
           {t('title')}
         </h1>
+        {/* ZenDev tools: lock icon only, top-right beside the headline.
+            Password pop-up holds Connect/Reconnect/Disconnect + status. */}
+        <InstagramZenDevTools
+          connected={connected}
+          username={connection?.username ?? null}
+          lastSyncedAt={connection?.lastSyncedAt ?? null}
+          tokenExpiresAt={connection?.tokenExpiresAt ?? null}
+          lastError={connection?.lastError ?? null}
+          canManage={hasMinRole(ctx.role, 'admin')}
+          disabledReason={connectDisabledReason}
+        />
       </div>
       {statusMessage && (
         <p
@@ -138,6 +152,20 @@ export default async function InstagramPage({
             <div
               className={`mt-4 ${mobileThread ? 'max-md:mt-0' : 'max-md:mt-3'}`}
             >
+              {!connected && !mobileThread && (
+                <div
+                  className="mb-3 rounded-2xl border bg-white px-4 py-3 max-md:mx-4"
+                  style={{ borderColor: SAND }}
+                >
+                  <p
+                    className="text-sm font-semibold"
+                    style={{ color: FOREST }}
+                  >
+                    {t('setupPending')}
+                  </p>
+                  <p className="mt-1 text-xs opacity-70">{t('demoNote')}</p>
+                </div>
+              )}
               <InstagramInbox
                 conversations={shownConversations}
                 selected={selected}
@@ -164,24 +192,6 @@ export default async function InstagramPage({
             </div>
           ),
         }}
-      />
-      {!connected && (
-        <p
-          className={`mt-4 text-sm opacity-70 max-md:mx-4 ${mobileThread ? 'max-md:hidden' : ''}`}
-        >
-          {t('setupPending')}
-        </p>
-      )}
-      {/* ZenDev tools: floating button only — password pop-up holds
-          Connect/Reconnect/Disconnect + status/last-sync/API notes. */}
-      <InstagramZenDevTools
-        connected={connected}
-        username={connection?.username ?? null}
-        lastSyncedAt={connection?.lastSyncedAt ?? null}
-        tokenExpiresAt={connection?.tokenExpiresAt ?? null}
-        lastError={connection?.lastError ?? null}
-        canManage={hasMinRole(ctx.role, 'admin')}
-        disabledReason={connectDisabledReason}
       />
     </div>
   );
