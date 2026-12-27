@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La Station 1900 — Maquette de démonstration par ZenTechDev</title>
+<meta name="theme-color" content="#0B0F0D">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--floral:#FFFAF0;--forest:#1F2A1F;--obsidian:#0B0F0D;--pine:#3E5A3F;--sage:#8CA98C;--sand:#D9C7A3;--bronze:#B08D57;--wa:#008069;--wa-dark:#075E54;--wa-bg:#ECE5DD;--wa-out:#DCF8C6;--ink:#111b21;--mut:#667781}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#e9e2d2;color:var(--obsidian);line-height:1.5}
+h1,h2,h3{font-family:Manrope,Inter,system-ui,sans-serif;line-height:1.15;margin:0}
+button{font-family:inherit;cursor:pointer}
+.demo-bar{position:sticky;top:0;z-index:60;background:var(--obsidian);color:var(--floral);text-align:center;padding:8px 12px;font-weight:700;letter-spacing:.08em;font-size:11px}
+.demo-bar span{color:var(--sand)}
+.shell{max-width:1100px;margin:0 auto;background:var(--floral);min-height:100dvh;box-shadow:0 0 60px rgba(11,15,13,.18);padding-bottom:118px}
+.panel{display:none;animation:fade .35s ease}
+.panel.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* ---------- Website ---------- */
+.site-nav{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;background:rgba(255,250,240,.92);position:sticky;top:33px;z-index:40;backdrop-filter:blur(8px);border-bottom:1px solid #eadfc6}
+.logo{font-family:Manrope,Inter,system-ui,sans-serif;font-size:24px;letter-spacing:.04em;color:var(--forest)}
+.logo em{color:var(--bronze);font-style:normal}
+.site-nav .links{display:none;gap:22px;font-size:14px;font-weight:600;color:var(--forest)}
+.nav-cta{background:var(--forest);color:var(--floral);border:0;border-radius:999px;padding:10px 18px;font-weight:700;font-size:14px}
+.hero{position:relative;padding:64px 22px 54px;color:var(--floral);background:linear-gradient(160deg,rgba(11,15,13,.72),rgba(31,42,31,.55) 55%,rgba(62,90,63,.45)),radial-gradient(600px 300px at 85% 10%,#B08D57 0,transparent 60%),linear-gradient(140deg,#1F2A1F,#3E5A3F 60%,#8CA98C)}
+.hero .eyebrow{text-transform:uppercase;letter-spacing:.22em;font-size:11px;font-weight:700;color:var(--sand)}
+.hero h1{font-family:Manrope,Inter,system-ui,sans-serif;font-weight:800;letter-spacing:-.02em;font-size:clamp(38px,9vw,68px);margin:14px 0;max-width:640px}
+.hero p{max-width:540px;color:#f3ecdd;font-size:17px}
+.hero .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+.btn{border:0;border-radius:999px;padding:14px 22px;font-weight:700;font-size:15px;background:var(--bronze);color:#fff;box-shadow:0 8px 24px rgba(176,141,87,.4)}
+.btn.ghost{background:rgba(255,250,240,.12);color:var(--floral);border:1.5px solid rgba(255,250,240,.6);box-shadow:none}
+.btn.dark{background:var(--forest);color:var(--floral);box-shadow:none}
+.btn.wa{background:#25D366;color:#06351f}
+section.block{padding:40px 20px}
+.kicker{text-transform:uppercase;letter-spacing:.2em;font-size:11px;font-weight:800;color:var(--bronze)}
+section.block h2{font-family:Manrope,Inter,system-ui,sans-serif;font-weight:800;letter-spacing:-.01em;font-size:clamp(26px,6vw,38px);color:var(--forest);margin:8px 0 6px}
+.sub{color:#5b665c;max-width:620px}
+.cards{display:grid;grid-template-columns:1fr;gap:14px;margin-top:22px}
+.svc{border-radius:20px;overflow:hidden;background:#fff;border:1px solid #eadfc6}
+.svc .img{height:150px;display:flex;align-items:flex-end;padding:14px;color:#fff;font-weight:700;letter-spacing:.04em}
+.svc .body{padding:16px 18px}
+.svc h3{color:var(--forest);font-size:18px;margin-bottom:4px}
+.svc p{margin:0;color:#5b665c;font-size:14.5px}
+.g1{background:linear-gradient(140deg,#3E5A3F,#8CA98C 60%,#D9C7A3)}
+.g2{background:linear-gradient(140deg,#1F2A1F,#B08D57 130%)}
+.g3{background:linear-gradient(140deg,#8CA98C,#3E5A3F 70%,#0B0F0D)}
+.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:20px}
+.tile{height:130px;border-radius:16px;display:flex;align-items:flex-end;padding:12px;color:#fff;font-size:12px;font-weight:700;letter-spacing:.06em}
+.form-card{background:#fff;border:1px solid #eadfc6;border-radius:24px;padding:24px 20px;margin-top:22px;box-shadow:0 16px 40px rgba(11,15,13,.08)}
+.form-card label{display:block;font-size:13px;font-weight:700;color:var(--forest);margin:14px 0 6px}
+.form-card input,.form-card select{width:100%;padding:14px;border:1.5px solid #ddd2ba;border-radius:14px;font-size:16px;background:var(--floral);color:var(--obsidian)}
+.form-card .btn{width:100%;margin-top:20px}
+.note{font-size:13px;color:#5b665c;text-align:center;margin-top:10px}
+/* ---------- WhatsApp ---------- */
+.wa-wrap{max-width:480px;margin:0 auto;background:var(--wa-bg);min-height:calc(100dvh - 33px);display:flex;flex-direction:column;box-shadow:0 0 40px rgba(11,15,13,.15)}
+.wa-head{background:var(--wa-dark);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 14px;position:sticky;top:33px;z-index:40}
+.wa-ava{width:42px;height:42px;border-radius:50%;background:linear-gradient(140deg,var(--bronze),var(--pine));display:flex;align-items:center;justify-content:center;font-family:Manrope,Inter,system-ui,sans-serif;font-size:20px;color:#fff;flex:none}
+.wa-head .name{font-weight:700;font-size:16px;line-height:1.2}
+.wa-head .status{font-size:12.5px;color:#cfe8df}
+.wa-head .icons{margin-left:auto;display:flex;gap:20px;font-size:19px;opacity:.95}
+.wa-chat{flex:1;padding:16px 12px 10px;background-image:radial-gradient(rgba(11,15,13,.055) 1px,transparent 1px);background-size:22px 22px;overflow-y:auto}
+.day-chip{text-align:center;margin:4px 0 14px}
+.day-chip span{background:#fff;color:var(--mut);font-size:12px;font-weight:600;padding:5px 12px;border-radius:8px;box-shadow:0 1px 2px rgba(11,20,26,.13)}
+.enc{text-align:center;margin-bottom:14px}
+.enc span{display:inline-block;background:#FDF3C6;color:#54656f;font-size:12px;padding:7px 12px;border-radius:8px;box-shadow:0 1px 2px rgba(11,20,26,.13);max-width:88%}
+.bubble{max-width:82%;padding:8px 10px 6px;border-radius:10px;margin:3px 0;font-size:15px;line-height:1.45;color:var(--ink);box-shadow:0 1px 2px rgba(11,20,26,.16);white-space:pre-wrap;word-wrap:break-word;animation:pop .25s ease}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+.bubble.in{background:#fff;border-top-left-radius:2px;margin-right:auto}
+.bubble.out{background:var(--wa-out);border-top-right-radius:2px;margin-left:auto}
+.bubble .meta{display:block;text-align:right;font-size:11px;color:var(--mut);margin-top:2px}
+.bubble .ticks{color:#53bdeb;font-weight:700;letter-spacing:-2px}
+.bubble b{color:var(--wa-dark)}
+.sys-card{background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(11,20,26,.18);padding:14px;margin:8px auto;max-width:92%;font-size:14px;animation:pop .3s ease}
+.sys-card .t{font-weight:800;color:var(--forest);display:flex;gap:8px;align-items:center}
+.sys-card .r{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed #e7ddc8}
+.sys-card .r:last-child{border:0}
+.sys-card .r span:first-child{color:#5b665c}
+.sys-card .r span:last-child{font-weight:700;text-align:right}
+.typing{display:inline-flex;gap:4px;background:#fff;border-radius:10px;border-top-left-radius:2px;padding:12px 14px;box-shadow:0 1px 2px rgba(11,20,26,.16);margin:3px 0}
+.typing i{width:7px;height:7px;border-radius:50%;background:#9aa7ad;animation:blink 1.1s infinite}
+.typing i:nth-child(2){animation-delay:.18s}.typing i:nth-child(3){animation-delay:.36s}
+@keyframes blink{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.qr{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px 4px}
+.qr button{background:#fff;color:var(--wa-dark);border:1.5px solid #bfe3d8;border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;box-shadow:0 1px 3px rgba(11,20,26,.12)}
+.qr button:active{background:#e7f6f0}
+.wa-input{display:flex;align-items:center;gap:8px;padding:8px 10px 12px}
+.wa-input .field{flex:1;background:#fff;border-radius:999px;display:flex;align-items:center;padding:4px 6px 4px 16px;box-shadow:0 1px 3px rgba(11,20,26,.15)}
+.wa-input input{flex:1;border:0;outline:0;font-size:16px;padding:9px 0;background:transparent;color:var(--ink);min-width:0}
+.wa-send{width:48px;height:48px;border-radius:50%;border:0;background:var(--wa);color:#fff;font-size:20px;flex:none;box-shadow:0 3px 10px rgba(0,128,105,.45)}
+.wa-tools{display:flex;gap:10px;justify-content:center;padding:0 12px 14px}
+.wa-tools button{background:transparent;border:1.5px solid #c9bfa5;color:var(--forest);border-radius:999px;padding:8px 16px;font-weight:700;font-size:13px}
+/* ---------- CRM ---------- */
+.crm{background:var(--floral);min-height:calc(100dvh - 33px)}
+.crm-head{background:var(--obsidian);color:var(--floral);padding:18px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.crm-head .mark{width:40px;height:40px;border-radius:12px;background:var(--forest);border:1.5px solid var(--bronze);display:flex;align-items:center;justify-content:center;font-family:Manrope,Inter,system-ui,sans-serif;font-size:20px;color:var(--sand)}
+.crm-head h2{font-size:19px}
+.crm-head .live{margin-left:auto;background:#123524;color:#7fe3b0;font-size:12px;font-weight:800;padding:6px 12px;border-radius:999px;letter-spacing:.06em}
+.crm-body{padding:20px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.kpi{background:#fff;border:1px solid #eadfc6;border-top:4px solid var(--bronze);border-radius:16px;padding:16px}
+.kpi .v{font-size:26px;font-weight:800;color:var(--forest);font-family:Manrope,system-ui,sans-serif}
+.kpi .l{font-size:12.5px;color:#5b665c;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.board{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:20px 2px 8px;-webkit-overflow-scrolling:touch}
+.col{flex:0 0 78%;scroll-snap-align:start;background:#f3ecdd;border:1px solid #e7ddc8;border-radius:18px;padding:14px;min-height:230px}
+.col h3{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--forest);display:flex;justify-content:space-between}
+.col h3 span{background:var(--forest);color:var(--floral);border-radius:999px;padding:1px 9px;font-size:12px}
+.lead{background:#fff;border:1px solid #ddd2ba;border-radius:14px;padding:13px;margin-top:11px;font-size:14px;box-shadow:0 4px 14px rgba(11,15,13,.06)}
+.lead.hot{outline:2.5px solid var(--bronze);animation:glow 1.6s ease}
+@keyframes glow{0%{box-shadow:0 0 0 0 rgba(176,141,87,.55)}100%{box-shadow:0 0 0 16px rgba(176,141,87,0)}}
+.lead b{color:var(--forest)}
+.lead .d{color:#5b665c;font-size:13px;margin:2px 0 8px}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:800}
+.tag.wa{background:#e2f5e9;color:#0b6b3a}.tag.ig{background:#fde8f1;color:#b02a5e}.tag.new{background:#fff3d6;color:#8a6414}
+.alert-feed{margin-top:18px;display:grid;gap:10px}
+.alert{background:var(--forest);color:var(--floral);border-radius:16px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start;animation:pop .35s ease}
+.alert .ic{font-size:20px}
+.alert small{color:var(--sand);display:block}
+/* ---------- Ads ---------- */
+.ads-badge{display:inline-block;background:#FDF3C6;color:#7a5b00;font-weight:800;font-size:12px;letter-spacing:.08em;padding:6px 12px;border-radius:999px}
+.table-wrap{overflow-x:auto;margin-top:18px;border:1px solid #eadfc6;border-radius:16px;background:#fff}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th{background:var(--forest);color:var(--floral);text-align:left;padding:13px 14px;font-size:12px;text-transform:uppercase;letter-spacing:.07em}
+td{padding:13px 14px;border-top:1px solid #f0e6cf}
+td b{color:var(--forest)}
+.pill{background:#e2f5e9;color:#0b6b3a;font-weight:800;font-size:11.5px;padding:3px 10px;border-radius:999px}
+/* ---------- Close strip / nav ---------- */
+.close{background:linear-gradient(140deg,var(--obsidian),var(--forest));color:var(--floral);border-radius:24px;padding:28px 22px;margin:8px 20px 0}
+.close h2{font-family:Manrope,Inter,system-ui,sans-serif;font-weight:500;font-size:26px}
+.close .steps{display:grid;gap:12px;margin-top:18px}
+.close .step{background:rgba(255,250,240,.07);border:1px solid rgba(217,199,163,.35);border-radius:16px;padding:16px}
+.close .step b{color:var(--sand)}
+footer{text-align:center;padding:26px 16px 6px;color:#5b665c;font-size:13px}
+footer b{color:var(--forest)}
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(1100px,100%);z-index:70;background:rgba(11,15,13,.97);display:flex;padding:8px 6px calc(8px + env(safe-area-inset-bottom));border-top:1px solid rgba(217,199,163,.3)}
+.tabbar button{flex:1;background:none;border:0;color:#b9c4b4;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:14px}
+.tabbar button .ic{font-size:21px;line-height:1}
+.tabbar button.active{color:var(--sand);background:rgba(217,199,163,.12)}
+/* Toast: small, above tabbar, hidden+non-blocking until .show (fix 2026-12-24: old translate left it covering footer/nav) */
+.toast{position:fixed;left:50%;transform:translate(-50%,16px);bottom:calc(84px + env(safe-area-inset-bottom));z-index:90;width:min(340px,calc(100vw - 32px));background:var(--obsidian);color:var(--floral);border:1px solid var(--bronze);border-radius:14px;padding:10px 12px;box-shadow:0 12px 32px rgba(0,0,0,.35);transition:transform .35s ease,opacity .35s ease,visibility .35s;display:flex;gap:9px;align-items:center;font-size:13.5px;line-height:1.35;opacity:0;visibility:hidden;pointer-events:none}
+.toast.show{transform:translate(-50%,0);opacity:1;visibility:visible;pointer-events:auto;cursor:pointer}
+.toast small{color:var(--sand);display:block}
+@media(min-width:760px){
+ .site-nav .links{display:flex}
+ .cards{grid-template-columns:repeat(3,1fr)}
+ .gallery{grid-template-columns:repeat(4,1fr)}
+ .kpis{grid-template-columns:repeat(4,1fr)}
+ .col{flex:1}
+ .close .steps{grid-template-columns:repeat(3,1fr)}
+ .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+}
+.svc{cursor:pointer;transition:transform .15s,box-shadow .15s}.svc:active{transform:scale(.98)}.svc .tap{margin-top:10px;font-weight:800;color:var(--wa-dark);font-size:13px}
+.slot-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.slot-grid button{background:#e7f6f0;border:1.5px solid #25D366;color:#075E54;border-radius:12px;padding:12px 8px;font-weight:800;font-size:14px}.slot-grid button:active{background:#25D366;color:#fff}
+.progress{display:flex;gap:6px;padding:8px 14px;background:#f0e6cf}.progress i{flex:1;height:5px;border-radius:99px;background:#d9c7a3}.progress i.on{background:#008069}
+.faq{border:1px solid #eadfc6;background:#fff;border-radius:16px;margin-top:12px;overflow:hidden}.faq button{width:100%;text-align:left;background:none;border:0;padding:16px;font-weight:800;color:var(--forest);font-size:15px;display:flex;justify-content:space-between}.faq .a{display:none;padding:0 16px 16px;color:#5b665c}.faq.open .a{display:block}
+.lead{cursor:pointer}.lead .more{display:none;margin-top:10px;border-top:1px dashed #e7ddc8;padding-top:8px;color:#5b665c}.lead.open .more{display:block}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pills button{border:1.5px solid #ddd2ba;background:#fff;border-radius:999px;padding:10px 14px;font-weight:700}.pills button.sel{background:var(--forest);color:#fff}
+
+/* ---------- Guided tour ---------- */
+.tour{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:95;max-width:430px;margin:0 auto;background:var(--obsidian);color:var(--floral);border:1.5px solid var(--bronze);border-radius:20px;padding:16px 16px 14px;box-shadow:0 18px 44px rgba(0,0,0,.45);animation:pop .3s ease}
+.tour[hidden]{display:none}
+.tour.tour-top{bottom:auto;top:44px}
+.tour .t-kicker{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--sand)}
+.tour h3{font-size:18px;margin:5px 0 4px;color:#fff}
+.tour p{margin:0;font-size:14.5px;color:#e8e0cb;line-height:1.45}
+.tour .t-row{display:flex;align-items:center;gap:10px;margin-top:14px}
+.tour .t-dots{display:flex;gap:6px;flex:1}
+.tour .t-dots i{width:8px;height:8px;border-radius:50%;background:rgba(217,199,163,.35)}
+.tour .t-dots i.on{background:var(--bronze);transform:scale(1.25)}
+.tour .t-skip{background:none;border:0;color:#b9c4b4;font-weight:700;font-size:14px;padding:10px 6px}
+.tour .t-next{background:#25D366;color:#06351f;border:0;border-radius:999px;padding:11px 20px;font-weight:800;font-size:14.5px}
+.tour .t-x{position:absolute;top:8px;right:10px;background:none;border:0;color:#b9c4b4;font-size:18px;line-height:1;padding:6px}
+.tour-highlight{outline:3px solid var(--bronze)!important;outline-offset:3px;border-radius:14px;box-shadow:0 0 0 6px rgba(176,141,87,.35),0 10px 30px rgba(11,15,13,.25)!important;animation:tourPulse 1.4s ease-in-out infinite;position:relative;z-index:45}
+@keyframes tourPulse{0%,100%{box-shadow:0 0 0 4px rgba(176,141,87,.45)}50%{box-shadow:0 0 0 10px rgba(176,141,87,.12)}}
+.tour-reopen{position:fixed;left:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:94;background:var(--obsidian);color:var(--sand);border:1.5px solid var(--bronze);border-radius:999px;padding:9px 15px;font-weight:800;font-size:13px;box-shadow:0 10px 26px rgba(0,0,0,.35)}
+.tour-reopen[hidden]{display:none}
+@media(min-width:760px){.tour{left:auto;right:22px;margin:0}}
+
+/* ===== ZenTechDev brand upgrade: Forest / Obsidian / Bronze ===== */
+.demo-bar{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap}
+.zlogo{width:22px;height:22px;flex:none}
+.hero{overflow:hidden;isolation:isolate}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;filter:blur(2px);z-index:-1;will-change:transform}
+.hero::before{width:340px;height:340px;right:-110px;top:-130px;background:radial-gradient(circle,rgba(176,141,87,.55),transparent 65%);animation:orb 9s ease-in-out infinite alternate}
+.hero::after{width:280px;height:280px;left:-120px;bottom:-150px;background:radial-gradient(circle,rgba(140,169,140,.5),transparent 65%);animation:orb 11s ease-in-out infinite alternate-reverse}
+@keyframes orb{from{transform:translate(0,0) scale(1)}to{transform:translate(-36px,28px) scale(1.12)}}
+.hero h1,.hero p,.hero .row,.hero .eyebrow{animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
+.hero p{animation-delay:.12s}.hero .row{animation-delay:.24s}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.live-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+.live-chips span{background:rgba(11,15,13,.55);border:1px solid rgba(217,199,163,.55);color:var(--floral);border-radius:999px;padding:8px 13px;font-size:13px;font-weight:700;backdrop-filter:blur(4px)}
+.live-chips b{color:var(--sand)}
+.pulse-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#25D366;margin-right:6px;animation:pdot 1.6s infinite}
+@keyframes pdot{0%{box-shadow:0 0 0 0 rgba(37,211,102,.6)}100%{box-shadow:0 0 0 9px rgba(37,211,102,0)}}
+.scroll-cue{margin-top:26px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--sand);animation:cue 1.8s ease-in-out infinite}
+@keyframes cue{0%,100%{transform:translateY(0);opacity:.7}50%{transform:translateY(6px);opacity:1}}
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.8,.2,1)}
+.reveal.in{opacity:1;transform:none}
+.svc{position:relative}
+.svc:hover,.svc:focus-visible{transform:translateY(-4px);box-shadow:0 18px 36px rgba(31,42,31,.16);border-color:var(--bronze)}
+.svc .img{transition:transform .4s ease}
+.btn{transition:transform .15s ease,box-shadow .15s ease}
+.btn:hover{transform:translateY(-2px)}.btn:active{transform:scale(.97)}
+.tabbar button{transition:all .2s ease}.tabbar button.active{transform:translateY(-2px)}
+/* CRM stage track */
+.stage-track{display:flex;align-items:center;gap:0;margin:20px 2px 4px}
+.stage-track .st{flex:1;text-align:center;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#8a927f;position:relative;padding-top:22px}
+.stage-track .st::before{content:"";position:absolute;top:4px;left:50%;transform:translateX(-50%);width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #d9c7a3;z-index:1;transition:all .4s}
+.stage-track .st::after{content:"";position:absolute;top:10px;left:calc(-50% + 10px);right:calc(50% + 10px);height:3px;background:#e7ddc8}
+.stage-track .st:first-child::after{display:none}
+.stage-track .st.done{color:var(--forest)}
+.stage-track .st.done::before{background:var(--bronze);border-color:var(--forest);transform:translateX(-50%) scale(1.2)}
+.stage-track .st.done::after{background:var(--bronze)}
+.watch-btn{margin-top:14px;background:var(--obsidian);color:var(--sand);border:1.5px solid var(--bronze);border-radius:999px;padding:11px 20px;font-weight:800;font-size:14px}
+.lead.moving{animation:leadMove .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes leadMove{0%{opacity:0;transform:translateX(-26px) scale(.96)}60%{transform:translateX(6px) scale(1.02)}100%{opacity:1;transform:none}}
+/* Meta Ads ROI funnel */
+.roi{margin-top:22px;background:var(--obsidian);border:1px solid rgba(176,141,87,.5);border-radius:24px;padding:24px 20px;color:var(--floral)}
+.roi h3{color:#fff;font-size:20px}
+.roi .fict{color:var(--sand);font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.funnel{display:grid;gap:14px;margin-top:20px}
+.frow{display:grid;grid-template-columns:118px 1fr 52px;align-items:center;gap:12px;font-size:13.5px;font-weight:700}
+.fbar{height:16px;background:rgba(255,250,240,.12);border-radius:999px;overflow:hidden}
+.fbar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--pine),var(--sage),var(--bronze));transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+.fnum{font-family:Manrope,sans-serif;font-size:20px;font-weight:800;color:var(--sand);text-align:right;font-variant-numeric:tabular-nums}
+.roi-note{color:#cfe0cc;font-size:13.5px;margin:16px 0 0}
+.finish-cta{margin:26px 0 6px;background:linear-gradient(145deg,var(--obsidian),var(--forest));border:1.5px solid var(--bronze);border-radius:24px;padding:24px 20px;text-align:center;color:var(--floral);box-shadow:0 18px 40px rgba(11,15,13,.28)}
+.finish-cta .fk{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--sand)}
+.finish-cta h3{color:#fff;font-size:22px;margin:7px 0 6px}
+.finish-cta p{color:#e8e0cb;font-size:14.5px;line-height:1.5;margin:0 auto 16px;max-width:420px}
+.finish-btn{display:block;background:#25D366;color:#06351f;text-decoration:none;border:0;border-radius:999px;padding:16px 22px;font-family:Manrope,Inter,system-ui,sans-serif;font-size:17px;font-weight:800;box-shadow:0 10px 26px rgba(37,211,102,.35);transition:transform .15s ease,box-shadow .15s ease}
+.finish-btn:active{transform:scale(.97)}
+.finish-cta.ready{animation:finishPulse 1.4s ease-in-out 3}
+@keyframes finishPulse{0%,100%{box-shadow:0 0 0 0 rgba(176,141,87,.55)}50%{box-shadow:0 0 0 12px rgba(176,141,87,.08)}}
+.finish-chat{display:block;margin-top:10px;text-align:center}
+.tour .t-next.finish{background:#25D366;color:#06351f;padding:14px 22px;font-size:16px;box-shadow:0 8px 22px rgba(37,211,102,.4)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== MOBILE-FIRST PORTRAIT ONLY (no desktop layout) ===== */
+html{overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{overflow-x:hidden;background:radial-gradient(700px 420px at 50% -80px,rgba(176,141,87,.35),transparent 65%),linear-gradient(180deg,#0B0F0D,#1F2A1F);min-height:100dvh}
+*,*::before,*::after{max-width:100%}
+img,svg,video{max-width:100%;height:auto}
+.demo-bar{max-width:430px;margin:0 auto;width:100%;padding:9px 12px;font-size:10.5px;line-height:1.35}
+.shell{max-width:430px;width:100%;margin:0 auto;min-height:100dvh;padding-bottom:calc(104px + env(safe-area-inset-bottom));box-shadow:0 0 0 1px rgba(217,199,163,.25),0 24px 70px rgba(0,0,0,.5);overflow-x:hidden}
+@media(min-width:431px){.shell{border-left:1px solid rgba(217,199,163,.35);border-right:1px solid rgba(217,199,163,.35)}}
+.site-nav{padding:12px 16px;top:0}
+.site-nav .links{display:none!important}
+.logo{font-size:21px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-cta{min-height:48px;padding:12px 16px;flex:none}
+.hero{padding:44px 20px 40px}
+.hero h1{font-size:40px;max-width:100%}
+.hero p{font-size:16px;max-width:100%}
+.hero .row{display:grid;grid-template-columns:1fr;gap:10px}
+.btn{min-height:52px;width:100%;padding:15px 18px;font-size:16px}
+section.block{padding:34px 18px}
+section.block h2{font-size:29px}
+.cards{grid-template-columns:1fr!important}
+.gallery{grid-template-columns:repeat(2,1fr)!important}
+.kpis{grid-template-columns:repeat(2,1fr)!important}
+.close .steps{grid-template-columns:1fr!important}
+.form-grid{display:block!important}
+.svc .img{height:132px}
+.svc{min-height:48px}
+.form-card{padding:22px 18px}
+.form-card input,.form-card select{min-height:52px;font-size:16px}
+.faq button{min-height:56px;padding:17px 16px}
+.wa-wrap{max-width:430px;width:100%}
+.wa-head{top:0;padding:10px 12px}
+.qr button{min-height:48px;padding:12px 16px}
+.slot-grid button{min-height:52px}
+.pills button{min-height:48px}
+.wa-tools button{min-height:48px;padding:12px 16px}
+.wa-input{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.crm-body{padding:18px 16px}
+.board{display:grid;grid-template-columns:1fr;overflow:visible;padding:16px 0 4px}
+.col{flex:none;width:100%;min-height:0}
+.lead{min-height:48px}
+.table-wrap{overflow-x:hidden}
+table{min-width:0;width:100%;font-size:12.5px;table-layout:fixed}
+th,td{padding:10px 8px;overflow-wrap:anywhere}
+.frow{grid-template-columns:96px 1fr 42px;gap:9px;font-size:12.5px}
+.close{margin:8px 16px 0;padding:24px 18px}
+.finish-cta{padding:24px 18px}
+.finish-btn{min-height:56px;display:flex;align-items:center;justify-content:center}
+.watch-btn{min-height:52px;width:100%}
+.tabbar{width:min(430px,100%);padding:7px 6px calc(7px + env(safe-area-inset-bottom));box-shadow:0 -12px 34px rgba(0,0,0,.28)}
+.tabbar button{min-height:58px;font-size:11.5px;padding:8px 2px}
+.tabbar button .ic{font-size:23px}
+.tour{left:12px!important;right:12px!important;max-width:406px;margin:0 auto!important;bottom:calc(92px + env(safe-area-inset-bottom))}
+.tour.tour-top{top:12px}
+.tour .t-next,.tour .t-skip{min-height:48px}
+.tour .t-x{width:48px;height:48px;top:0;right:0}
+.tour-reopen{left:max(12px,calc(50% - 203px));bottom:calc(92px + env(safe-area-inset-bottom));min-height:48px}
+.toast{width:min(398px,calc(100vw - 32px));bottom:calc(92px + env(safe-area-inset-bottom))}
+@media(max-width:360px){.hero h1{font-size:36px}.frow{grid-template-columns:84px 1fr 38px}.tabbar button{font-size:10.5px}}
+@media(orientation:landscape) and (max-height:500px){.hero{padding:28px 20px}.shell{max-width:430px}}
+</style></head><body>
+<div class="demo-bar"><svg class="zlogo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#000"/><path d="M35 15a13 13 0 1 0 0 18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M27 18l8 6-8 6" fill="none" stroke="#B08D57" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><span style="color:#fff;letter-spacing:.04em">ZenTechDev</span> · MAQUETTE DÉMO · <span>données fictives</span> · Préparée pour La Station 1900 par ZenTechDev</div>
+<div class="shell">
+<main class="panel active" id="panel-website">
+  <nav class="site-nav"><div class="logo">La Station 1900</div>
+    <div class="links"><span>Services</span><span>Réservation de table</span><span>Événements privés</span></div>
+    <button class="nav-cta" onclick="goChat()">Vérifier ma date</button></nav>
+  <header class="hero">
+    <div class="eyebrow">Restaurant · Soulac-sur-Mer</div>
+    <h1>Votre table, réservée en un geste.</h1><p></p>
+    <p style="font-weight:700;color:var(--sand)">Restaurant · Soulac-sur-Mer</p>
+    <div class="row"><button class="btn wa" onclick="goChat()">💬 Vérifier ma date</button>
+    <button class="btn ghost" onclick="goChat()">Message sur Instagram</button></div>
+    <div class="live-chips"><span><i class="pulse-dot"></i><b>24×7</b> assistant</span><span><b>&lt; 1 min</b> première réponse</span><span><b>WhatsApp + Instagram</b> une seule boîte</span></div>
+    <div class="scroll-cue">Faites défiler pour découvrir ↓</div>
+  </header>
+  <section class="block reveal">
+    <div class="kicker">Nos services</div><h2>Une réservation sans effort</h2><p class="sub">De la première demande jusqu'au bout, une seule équipe s'occupe de vous — et notre assistant vous répond instantanément, même à minuit.</p>
+    <div class="cards"><article class="svc" onclick="pickService('Réservation de table')"><div class="img g1">TABLES</div><div class="body"><h3>Réservation de table</h3><p>Réservez votre table en quelques secondes — confirmation immédiate, même après la fermeture.</p><div class="tap">Touchez pour réserver →</div></div></article><article class="svc" onclick="pickService('Événements privés')"><div class="img g2">ÉVÉNEMENTS</div><div class="body"><h3>Événements privés</h3><p>Anniversaires et repas de famille, organisés autour de vos invités.</p><div class="tap">Touchez pour réserver →</div></div></article><article class="svc" onclick="pickService('Groupes')"><div class="img g3">GROUPES</div><div class="body"><h3>Groupes</h3><p>Repas d'entreprise et occasions de groupe, avec une finition soignée.</p><div class="tap">Touchez pour réserver →</div></div></article></div>
+    <div class="gallery"> aria-label="Gallery placeholders">
+      <div class="tile g2">VOS PHOTOS ICI</div><div class="tile g1">VOS PHOTOS ICI</div>
+      <div class="tile g3">VOS PHOTOS ICI</div><div class="tile g1">VOS PHOTOS ICI</div></div>
+  </section>
+  <section class="block reveal" style="padding-top:0">
+    <div class="kicker">Commencez en 30 secondes</div><h2>Vérifier ma date</h2><p class="sub">Remplissez ceci et notre assistant WhatsApp continue exactement d'ici — il ne vous demandera jamais deux fois la même chose.</p>
+    <form class="form-card" id="enquiryForm"><div class="form-grid">
+      <div><label for="f-date">Date souhaitée</label><input id="f-date" type="date" required></div><div><label for="f-type">Type de demande</label><select id="f-type"><option>Réservation de table</option><option>Événements privés</option><option>Groupes</option><option>Autre demande</option></select></div><div><label for="f-time">Horaire préféré</label><select id="f-time"><option>Matin</option><option>Après-midi</option><option>Soir</option></select></div><div><label for="f-extra">Nombre d'invités prévu</label><select id="f-extra"><option>2</option><option>4</option><option>5 à 10</option><option>10+</option></select></div>
+    </div>
+    <button class="btn wa" type="submit">Continuer sur WhatsApp →</button>
+    <p class="note">Formulaire de démonstration — rien n'est envoyé. Dans votre système réel, ceci ouvre WhatsApp avec vos informations préremplies.</p></form>
+  </section>
+  <section class="block reveal" style="padding-top:0"><div class="kicker">Touchez pour découvrir</div><h2>Questions fréquentes</h2>
+<div class="faq"><button onclick="this.parentNode.classList.toggle('open')">Que se passe-t-il après mon message ?<span>+</span></button><div class="a">L'assistant demande votre nom, votre besoin, le jour et l'horaire — puis il bloque un créneau et alerte l'équipe. Essayez dans l'onglet WhatsApp IA.</div></div>
+<div class="faq"><button onclick="this.parentNode.classList.toggle('open')">Et si j'écris à minuit ?<span>+</span></button><div class="a">Vous recevez quand même une réponse immédiate et un créneau bloqué. L'équipe confirme le matin — aucune demande ne reste sans réponse.</div></div>
+<div class="faq"><button onclick="this.parentNode.classList.toggle('open')">Puis-je reporter ?<span>+</span></button><div class="a">Oui — répondez dans la même conversation et choisissez un nouveau créneau. Le CRM se met à jour automatiquement.</div></div></section>
+<div class="close"><h2>Comment se passe le travail avec ZenTechDev</h2><div class="steps">
+    <div class="step"><b>1 · Voyez-le d'abord en vrai</b><p>Vous approuvez ce système exact, à votre nom, avant toute mise en ligne.</p></div>
+    <div class="step"><b>2 · Lié à la preuve</b><p>Les étapes de paiement sont liées à l'approbation de la maquette et aux tests sur votre propre téléphone.</p></div>
+    <div class="step"><b>3 · Vous gardez le contrôle</b><p>L'assistant qualifie et réserve — la confirmation finale reste toujours entre vos mains.</p></div>
+  </div></div>
+  <footer><b>La Station 1900</b>· Maquette de démonstration par ZenTechDev<br>Maquette de démonstration par <b>ZenTechDev</b> · Données fictives uniquement — aucune réservation réelle ni promesse sur cette page.</footer>
+</main>
+<main class="panel" id="panel-chat"><div class="wa-wrap">
+  <div class="wa-head"><span style="font-size:20px">←</span><div class="wa-ava">L</div>
+    <div><div class="name">La Station 1900</div><div class="status" id="waStatus">en ligne</div></div>
+    <div class="icons"><span>📹</span><span>📞</span><span>⋮</span></div></div>
+  <div class="progress" id="prog"><i></i><i></i><i></i><i></i><i></i></div><div class="wa-chat" id="waChat"><div class="day-chip"><span>AUJOURD'HUI</span></div>
+    <div class="enc"><span>🔒 Messages chiffrés de bout en bout. Simulation de démonstration — données fictives.</span></div></div>
+  <div class="qr" id="qr"></div>
+  <div class="wa-input"><div class="field"><input id="waText" type="text" placeholder="Message" autocomplete="off"><span style="font-size:20px;padding:0 8px">📎</span></div>
+    <button class="wa-send" id="waSend" aria-label="Envoyer">➤</button></div>
+  <div class="wa-tools"><button onclick="autoPlay()">▶ Lecture auto de la démo</button>
+    <button onclick="resetChat()">↺ Recommencer</button>
+    <button onclick="showTab('crm')">Voir dans le CRM →</button></div>
+</div></main>
+<main class="panel" id="panel-crm"><div class="crm">
+  <div class="crm-head"><div class="mark">Z</div>
+    <div><h2>ZenTechDev CRM</h2><div style="font-size:13px;color:#cfe0cc">La Station 1900 espace de travail</div></div>
+    <span class="live">● DÉMO EN DIRECT</span></div>
+  <div class="crm-body">
+    <div class="kpis">
+      <div class="kpi"><div class="v">&lt; 1 min</div><div class="l">Délai de première réponse</div></div>
+      <div class="kpi"><div class="v">24×7</div><div class="l">Disponibilité de l'assistant</div></div>
+      <div class="kpi"><div class="v">WA + IG</div><div class="l">Canaux dans une seule boîte</div></div>
+      <div class="kpi"><div class="v">Auto</div><div class="l">Rappels et relances</div></div>
+    </div>
+    <div class="stage-track" id="stageTrack"><div class="st">Nouveau</div><div class="st">Qualifié</div><div class="st">Réservé</div></div>
+    <p style="text-align:center;margin:0"><button class="watch-btn" onclick="watchLeadMove()">▶ Voir une demande avancer</button></p>
+    <div class="board" id="board"></div>
+    <h3 style="color:var(--forest);margin-top:22px">Alertes pour le gérant</h3>
+    <div class="alert-feed" id="alertFeed">
+      <div class="alert"><span class="ic">🔔</span><div><b>Comment fonctionnent les alertes</b><small>Lancez la démo WhatsApp — dès qu'une demande est qualifiée ou réservée, le gérant reçoit une alerte comme celle-ci, et la demande apparaît sur le tableau ci-dessus. Les noms d'exemple sont fictifs.</small></div></div>
+    </div>
+    <p style="text-align:center;margin-top:22px"><button class="btn dark" onclick="showTab('chat')">Lancer la démo WhatsApp</button></p>
+    <div class="finish-cta" id="finishCrm"><div class="fk">Vous avez fini de découvrir ?</div><h3>Voir ceci en vrai pour La Station 1900</h3><p class="finish-sub">Touchez Terminer et WhatsApp s'ouvre avec votre message prêt — appuyez simplement sur envoyer et ZenTechDev organisera votre présentation en direct.</p><a class="finish-btn" href="https://wa.me/917424354909?text=Hi%20ZenTechDev%2C%20I%20explored%20the%20La%20Station%201900%20preview%20and%20want%20a%20live%20walkthrough.">Terminer ✓ Discuter sur WhatsApp →</a></div>
+  </div>
+</div></main>
+<main class="panel" id="panel-ads"><div class="crm">
+  <div class="crm-head"><div class="mark">Z</div>
+    <div><h2>Tableau de bord Meta Ads</h2><div style="font-size:13px;color:#cfe0cc">Pub → WhatsApp → qualifié → réservé</div></div>
+    <span class="live">● DÉMO EN DIRECT</span></div>
+  <div class="crm-body">
+    <span class="ads-badge">VUE DÉMO — connectez votre compte publicitaire pour les chiffres réels</span>
+    <section class="block" style="padding:26px 0 0"><div class="kicker">Comment tout se connecte</div>
+      <h2>Du clic publicitaire à la réservation confirmée</h2>
+      <p class="sub">Chaque clic publicitaire arrive dans le même assistant WhatsApp et le même CRM que vous venez de voir — vous savez ainsi quelle campagne a produit une vraie réservation, pas seulement un clic. Aucun chiffre n'est affiché ici car c'est une démonstration fictive ; votre tableau de bord réel se remplira depuis votre propre compte publicitaire.</p></section>
+    <div class="roi reveal" id="roiBox"><div class="fict">Entonnoir illustratif · chiffres fictifs de démonstration</div>
+      <h3>Là où les clics deviennent des réservations</h3>
+      <div class="funnel">
+        <div class="frow"><span>Clics publicitaires</span><div class="fbar"><i data-w="100"></i></div><span class="fnum" data-count="120">0</span></div>
+        <div class="frow"><span>Conversations WhatsApp</span><div class="fbar"><i data-w="70"></i></div><span class="fnum" data-count="84">0</span></div>
+        <div class="frow"><span>Qualifiées</span><div class="fbar"><i data-w="42"></i></div><span class="fnum" data-count="51">0</span></div>
+        <div class="frow"><span>Réservées</span><div class="fbar"><i data-w="27"></i></div><span class="fnum" data-count="32">0</span></div>
+      </div>
+      <p class="roi-note">Illustration de démonstration uniquement — pas les résultats de La Station 1900 . Votre tableau de bord réel remplacera ceci par vos propres chiffres publicitaires, conversations et réservations.</p></div>
+    <div class="close" style="margin:22px 0 0"><h2>Prêt quand vous l'êtes</h2><div class="steps">
+      <div class="step"><b>Approuver la maquette</b><p>Première étape uniquement après approbation de la démo en direct.</p></div>
+      <div class="step"><b>Testez sur votre téléphone</b><p>Étape finale après les tests sur votre téléphone / la mise en ligne.</p></div>
+      <div class="step"><b>Détails lors de l'appel</b><p>Formule exacte discutée après l'avoir vu fonctionner — rien à payer pour voir cette démo.</p></div>
+    </div></div>
+    <div class="finish-cta" id="finishAds"><div class="fk">Visite terminée</div><h3>Prêt pour votre présentation en direct ?</h3><p class="finish-sub">Touchez Terminer et WhatsApp s'ouvre avec votre message prêt — appuyez simplement sur envoyer.</p><a class="finish-btn" href="https://wa.me/917424354909?text=Hi%20ZenTechDev%2C%20I%20explored%20the%20La%20Station%201900%20preview%20and%20want%20a%20live%20walkthrough.">Terminer ✓ Discuter sur WhatsApp →</a></div>
+    <footer>Maquette de démonstration par <b>ZenTechDev</b> · Données fictives uniquement</footer>
+  </div>
+</div></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" title="Touchez pour fermer"><span style="font-size:17px;flex:none">🔔</span><div id="toastText"></div></div>
+
+<div class="tour" id="tour" role="dialog" aria-live="polite" aria-label="Visite guidée" hidden>
+  <button class="t-x" id="tourX" aria-label="Fermer la visite">✕</button>
+  <div class="t-kicker" id="tourKicker">Visite guidée · 1 sur 7</div>
+  <h3 id="tourTitle"></h3><p id="tourBody"></p>
+  <div class="t-row"><div class="t-dots" id="tourDots"></div>
+  <button class="t-skip" id="tourSkip">Passer</button>
+  <button class="t-next" id="tourNext">Suivant →</button></div>
+</div>
+<button class="tour-reopen" id="tourReopen" hidden>🧭 Visite guidée</button>
+<nav class="tabbar" aria-label="Sections de la démo">
+  <button class="active" data-tab="website" onclick="showTab('website')"><span class="ic">🌐</span>Site web</button>
+  <button data-tab="chat" onclick="showTab('chat')"><span class="ic">💬</span>WhatsApp IA</button>
+  <button data-tab="crm" onclick="showTab('crm')"><span class="ic">🗂️</span>CRM</button>
+  <button data-tab="ads" onclick="showTab('ads')"><span class="ic">📣</span>Meta Ads</button>
+</nav>
+<script>
+var BIZNAME="La Station 1900", GREET="Bonjour ! Je souhaite vérifier ma date avec La Station 1900.", MENU=["✅ Vérifier ma date", "🎁 Offres du moment", "🙋 Parler à un humain"], TZ="CET";
+var FINISH_URL="https://wa.me/917424354909?text=Hi%20ZenTechDev%2C%20I%20explored%20the%20La%20Station%201900%20preview%20and%20want%20a%20live%20walkthrough.";
+function revealFinish(scroll){
+  document.querySelectorAll('.finish-cta').forEach(function(el){el.classList.add('ready');
+    var sub=el.querySelector('.finish-sub');if(sub)sub.textContent='Créneau bloqué \u2713 et la demande est dans le CRM. Touchez Terminer \u2014 WhatsApp s’ouvre avec votre message prêt, appuyez simplement sur envoyer.';});
+  if(scroll){var f=document.getElementById('finishCrm');if(f)setTimeout(function(){f.scrollIntoView({behavior:'smooth',block:'center'});},450);}
+}
+var lead={name:"",service:"",date:"",time:"",insurance:"",slot:""};
+var stage=0, stepIdx=-1, started=false, auto=false;
+var chatEl=document.getElementById('waChat'), qrEl=document.getElementById('qr'),
+    inputEl=document.getElementById('waText'), statusEl=document.getElementById('waStatus');
+function showTab(id){
+  document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('active',p.id==='panel-'+id);});
+  document.querySelectorAll('.tabbar button').forEach(function(x){x.classList.toggle('active',x.getAttribute('data-tab')===id);});
+  window.scrollTo({top:0});
+  if(id==='chat'&&!started){startChat();}
+}
+function goChat(){showTab('chat');if(window.__tourIdx===1)tourShow(2);}
+function now(){var d=new Date(),h=d.getHours(),m=('0'+d.getMinutes()).slice(-2),ap=h>=12?'PM':'AM';h=h%12||12;return h+':'+m+' '+ap;}
+function scrollChat(){chatEl.scrollTop=chatEl.scrollHeight;}
+function bubble(text,dir){
+  var d=document.createElement('div');d.className='bubble '+dir;
+  d.innerHTML=text+'<span class="meta">'+now()+(dir==='out'?' <span class="ticks">✓✓</span>':'')+'</span>';
+  chatEl.appendChild(d);scrollChat();return d;
+}
+function sysCard(h){var d=document.createElement('div');d.className='sys-card';d.innerHTML=h;chatEl.appendChild(d);scrollChat();}
+function typing(cb,ms){
+  statusEl.textContent='en train d’écrire…';
+  var t=document.createElement('div');t.className='typing';t.innerHTML='<i></i><i></i><i></i>';
+  chatEl.appendChild(t);scrollChat();
+  setTimeout(function(){t.remove();statusEl.textContent='en ligne';cb();},ms||950);
+}
+function setQR(options){
+  qrEl.innerHTML='';
+  (options||[]).forEach(function(o){var x=document.createElement('button');x.textContent=o;
+    x.onclick=function(){answer(o);};qrEl.appendChild(x);});
+}
+var STEPS=[{"key": "name", "ask": "Bonjour ! Puis-je avoir votre <b>nom</b> ?", "qr": ["Camille"]}, {"key": "service", "ask": "Merci, {name}. De quoi avez-vous besoin aujourd’hui ?", "qr": ["Réservation de table", "Événements privés", "Groupes"]}, {"key": "date", "ask": "Quel <b>jour</b> vous conviendrait ?", "qr": ["Aujourd’hui", "Demain", "Ce week-end"]}, {"key": "time", "ask": "Et un <b>horaire</b> préféré ?", "qr": ["Matin", "Après-midi", "Soir"]}, {"key": "guests", "ask": "Environ combien d'<b>invités</b> prévoyez-vous ?", "qr": ["2", "4", "5 à 10", "10+"]}];
+function startChat(){
+  started=true;
+  var known=[];
+  if(lead.service)known.push('📌 '+lead.service);
+  if(lead.date)known.push('📅 '+lead.date);
+  if(lead.time)known.push('🕐 '+lead.time);
+  if(known.length){bubble('Hi '+BIZNAME+'! Je viens de faire une demande sur votre site.<br>'+known.join('<br>'),'out');}
+  else{bubble(GREET,'out');}
+  setStage(1);
+  typing(function(){
+    bubble('Bonjour ! ✨ Voici l’assistant <b>'+BIZNAME+'</b> — je réponds instantanément, jour et nuit.'+
+      (known.length?'<br><br>Je vois déjà votre demande du site, je ne vous redemanderai donc pas ces informations.':'')+
+      '<br><br>Comment puis-je vous aider ?','in');
+    setQR(MENU); stepIdx=-2;
+    if(auto)setTimeout(function(){answer(MENU[0]);},900);
+  });
+}
+function setProg(n){document.querySelectorAll('#prog i').forEach(function(el,i){el.classList.toggle('on',i<n);});}
+function pickService(sv){lead.service=sv;showTab('chat');}
+function nextStep(){
+  stepIdx++;setProg(Math.min(stepIdx+1,4));
+  while(stepIdx<STEPS.length && lead[STEPS[stepIdx].key]){stepIdx++;}
+  if(stepIdx>=STEPS.length){qualify();return;}
+  var s=STEPS[stepIdx];
+  typing(function(){bubble(s.ask.replace('{name}',lead.name||'à vous'),'in');setQR(s.qr);
+    if(auto)setTimeout(function(){answer(s.qr[Math.min(1,s.qr.length-1)]);},1000);});
+}
+function answer(text){
+  if(!text||!text.trim())return;
+  setQR([]);
+  bubble(text.replace(/</g,'&lt;'),'out');
+  if(stepIdx===-2){
+    var lt=text.toLowerCase();if(lt.indexOf('humain')>-1||lt.indexOf('personne')>-1||lt.indexOf('appel')>-1){
+      typing(function(){bubble('Bien sûr — j’ai alerté l’équipe et quelqu’un vous répondra ici très vite. En attendant, puis-je prendre quelques informations pour qu’ils arrivent préparés ?','in');
+        stepIdx=-1;setTimeout(nextStep,700);});
+    }else if(lt.indexOf('offre')>-1||lt.indexOf('prix')>-1||lt.indexOf('tarif')>-1){
+      typing(function(){bubble('L’équipe partage les dernières informations ici sur WhatsApp, adaptées à votre besoin — sans pression, et tout est clair avant que vous décidiez quoi que ce soit.<br><br>Puis-je d’abord prendre quelques informations ?','in');
+        stepIdx=-1;setTimeout(nextStep,700);});
+    }else{stepIdx=-1;nextStep();}
+    return;
+  }
+  if(stepIdx===-3){bookSlot(text);return;}
+  if(stepIdx>=0&&stepIdx<STEPS.length){
+    lead[STEPS[stepIdx].key]=text.replace(/^[✅📋🙋🎁🎓🏛️]\s*/,'');
+    nextStep();
+  }
+}
+function row(k,v){return '<div class="r"><span>'+k+'</span><span>'+(v||'—')+'</span></div>';}
+function qualify(){
+  setProg(4);setStage(2);
+  typing(function(){
+    bubble('Parfait — j’ai tout ce qu’il faut à l’équipe :','in');
+    sysCard('<div class="t">📋 Résumé de la demande</div>'+row('Nom',lead.name)+row('Intéressé par',lead.service)+
+      row('Jour préféré',lead.date)+row('Horaire préféré',lead.time)+row("Invités prévus",lead.insurance));chatEl.lastChild.id='tourEnquiry';
+    setTimeout(function(){typing(function(){
+      bubble('Je peux bloquer un de ces créneaux pour vous — touchez-en un. L’équipe confirme la réservation finale.','in');
+      sysCard('<div class="t">🗓️ Choisissez un créneau</div><div class="slot-grid">'+['Demain 11h00','Demain 16h30','Samedi 12h00','Samedi 18h00'].map(function(x){return '<button onclick="answer(\''+x+'\')">'+x+'</button>';}).join('')+'</div>');
+      stepIdx=-3;
+      if(auto)setTimeout(function(){answer('Demain 16h30');},1100);
+    });},650);
+  });
+  notify('📋','Demande enregistrée : '+(lead.name||'Nouvelle demande'),(lead.service||'Demande')+' · '+lead.date+' · '+lead.time);tourEvent('enquiry');
+}
+function bookSlot(slot){
+  lead.slot=slot;stepIdx=-4;setProg(5);setStage(3);
+  typing(function(){
+    bubble('C’est fait ! ✅ Votre créneau est bloqué.','in');
+    sysCard('<div class="t">📅 Calendrier — créneau bloqué</div>'+row('Avec',BIZNAME+' équipe')+
+      row('Quand',slot+' ('+TZ+')')+row('Confirmation','L\'équipe confirme sur WhatsApp'));chatEl.lastChild.id='tourSlot';
+    setTimeout(function(){typing(function(){
+      bubble('Vous recevrez un rappel WhatsApp avant votre venue, et l’équipe a déjà votre demande complète dans son CRM — pas besoin de vous répéter. 😊<br><br>Autre chose que je puisse faire pour vous ?','in');
+      sysCard('<div class="t">✅ Maquette terminée</div><div class="r"><span>Étape suivante</span><span>Présentation en direct avec ZenTechDev</span></div><a class="finish-btn finish-chat" href="'+FINISH_URL+'">Terminer \u2713 Discuter sur WhatsApp \u2192</a>');
+      setQR(['✅ Terminer — WhatsApp ZenTechDev','🔔 Rappel activé','🔄 Reporter','🗂️ Voir ma demande dans le CRM','↺ Recommencer la démo']);
+      qrEl.querySelectorAll('button').forEach(function(x){
+        x.onclick=function(){var t=x.textContent;if(t.indexOf('Terminer')>-1){window.location.href=FINISH_URL;}else if(t.indexOf('CRM')>-1){showTab('crm');}else if(t.indexOf('Recommencer')>-1){resetChat();}else if(t.indexOf('Rappel')>-1){bubble(t,'out');typing(function(){bubble('Rappel activé ✅ Vous recevrez un rappel WhatsApp avant '+lead.slot+'.','in');});}else if(t.indexOf('Reporter')>-1){bubble(t,'out');stepIdx=-3;typing(function(){bubble('Pas de souci — touchez un nouveau créneau :','in');sysCard('<div class="t">🗓️ Choisissez un nouveau créneau</div><div class="slot-grid">'+['Demain 11h00','Demain 16h30','Samedi 12h00','Samedi 18h00'].map(function(y){return '<button onclick="answer(\''+y+'\')">'+y+'</button>';}).join('')+'</div>');});}};
+      });
+    });},700);
+  });
+  notify('📅','Créneau bloqué : '+(lead.name||'Nouvelle demande'),slot+' · '+(lead.service||'Demande'));revealFinish(false);tourEvent('booked');
+}
+function autoPlay(){auto=true;if(!started){startChat();}else if(stepIdx===-2){answer(MENU[0]);}}
+function resetChat(){
+  auto=false;started=false;stepIdx=-1;stage=0;
+  lead={name:"",service:"",date:"",time:"",insurance:"",slot:""};
+  chatEl.innerHTML='<div class="day-chip"><span>AUJOURD’HUI</span></div><div class="enc"><span>🔒 Messages chiffrés de bout en bout. Simulation de démonstration — données fictives.</span></div>';
+  setQR([]);document.querySelectorAll('.finish-cta').forEach(function(el){el.classList.remove('ready');});renderBoard();startChat();
+}
+document.getElementById('waSend').onclick=function(){var v=inputEl.value;inputEl.value='';answer(v);};
+inputEl.addEventListener('keydown',function(e){if(e.key==='Enter'){var v=inputEl.value;inputEl.value='';answer(v);}});
+document.getElementById('enquiryForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  var d=document.getElementById('f-date').value;
+  if(d){var dt=new Date(d+'T00:00:00');lead.date=dt.toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});}
+  lead.service=document.getElementById('f-type').value;
+  lead.time=document.getElementById('f-time').value;
+  showTab('chat');
+});
+var STAGES=['Nouveau','Qualifié','Réservé'];
+var OTHERS=[{"name": "Camille — fictif", "d": "Réservation de table · Soulac-sur-Mer", "ch": "ig", "s": 1}, {"name": "Hugo — fictif", "d": "Événements privés · Soulac-sur-Mer", "ch": "wa", "s": 2}, {"name": "Léa — fictif", "d": "Groupes · Soulac-sur-Mer", "ch": "ig", "s": 3}];
+function setStage(s){if(s>stage){stage=s;renderBoard();}}
+function renderBoard(){
+  var board=document.getElementById('board');board.innerHTML='';
+  STAGES.forEach(function(name,si){
+    var col=document.createElement('div');col.className='col';
+    var cards=[];
+    if(stage===si+1){
+      cards.push('<div class="lead hot" onclick="this.classList.toggle(\'open\')"><b>'+(lead.name||'Nouvelle demande')+' — démo en direct</b><div class="d">'+
+        [lead.service,lead.date,lead.time].filter(Boolean).join(' · ')+
+        (lead.slot?'<br>📞 '+lead.slot:'')+'</div><span class="tag wa">WhatsApp</span> <span class="tag new">À l’instant</span></div>');
+    }
+    OTHERS.forEach(function(o){
+      if(o.s===si+1)cards.push('<div class="lead" onclick="this.classList.toggle(\'open\')"><b>'+o.name+'</b><div class="d">'+o.d+'</div><span class="tag '+o.ch+'">'+(o.ch==='wa'?'WhatsApp':'Instagram')+'</span></div>');
+    });
+    col.innerHTML='<h3>'+name+'<span>'+cards.length+'</span></h3>'+(cards.join('')||'<p style="color:#8a927f;font-size:13px">Aucune demande ici pour l’instant</p>');
+    board.appendChild(col);
+  });
+}
+function ownerAlert(title,detail){
+  var feed=document.getElementById('alertFeed');
+  var a=document.createElement('div');a.className='alert';
+  a.innerHTML='<span class="ic">🔔</span><div><b></b><small></small></div>';
+  a.querySelector('b').textContent=title;
+  a.querySelector('small').textContent=detail+' · à l\'instant';
+  feed.prepend(a);
+  var toast=document.getElementById('toast');
+  document.getElementById('toastText').innerHTML='<b>ZenTechDev CRM</b><small></small>';
+  toast.querySelector('small').textContent=title+' — '+detail;
+  toast.classList.add('show');
+  clearTimeout(window.__toastT);window.__toastT=setTimeout(function(){toast.classList.remove('show');},3200);
+  toast.onclick=function(){toast.classList.remove('show');};
+}
+
+/* ---------- Guided tour ---------- */
+var TOUR=[
+ {t:'👋 Commencez par le site web',b:'Voici votre nouveau site La Station 1900. Faites défiler pour voir les services et les questions fréquentes — tout mène à un seul geste.',target:'.hero',next:'Défiler ↓'},
+ {t:'💬 Touchez le bouton WhatsApp',b:'Chaque bouton « Vérifier ma date » ouvre WhatsApp. Pas d’attente au téléphone, pas d’horaires d’ouverture — touchez-le, ou appuyez sur Suivant.',target:'.nav-cta',next:'Ouvrir WhatsApp →'},
+ {t:'🤖 Suivez le fil de la conversation',b:'L’assistant répond instantanément et demande le nom, le besoin, le jour, l’horaire et un détail rapide. Touchez vous-même les boutons de réponse — ou appuyez sur Lecture auto et regardez.',target:'#qr',next:'▶ Lecture auto'},
+ {t:'📋 Demande enregistrée',b:'C’est fait — le résumé complet de la demande est capturé et le gérant est alerté instantanément. Rien ne reste non lu sur un téléphone personnel.',target:'#tourEnquiry',next:'Suivant →'},
+ {t:'📅 Créneau bloqué pour le rendez-vous',b:'Un créneau est bloqué et ajouté au calendrier, avec un rappel WhatsApp avant la venue. Votre équipe confirme seulement — le dernier mot reste le vôtre.',target:'#tourSlot',next:'Voir le CRM →'},
+ {t:'🗂️ Tout arrive dans le CRM',b:'Votre demande est passée de Nouveau → Qualifié → Réservé toute seule. Les demandes WhatsApp et Instagram sont dans un seul tableau, avec les alertes pour le gérant.',target:'#board .lead.hot',next:'Meta Ads →'},
+ {t:'📣 Meta Ads, connecté de bout en bout',b:'Clic publicitaire → WhatsApp → qualifié → réservé. Vous voyez quelle campagne a produit de vraies réservations, pas seulement des clics. C’est le système complet — données fictives de démonstration partout. Touchez Terminer et WhatsApp s’ouvre avec votre message prêt.',target:'#finishAds',next:'Terminer ✓ WhatsApp →'}
+];
+window.__tourIdx=-1;
+var tourFlags={enquiry:false,booked:false,waitingSlot:false};
+function tourEl(sel){return document.querySelector(sel);}
+function tourClearHi(){document.querySelectorAll('.tour-highlight').forEach(function(e){e.classList.remove('tour-highlight');});}
+function tourShow(i){
+  window.__tourIdx=i;
+  var step=TOUR[i],box=document.getElementById('tour');
+  document.getElementById('tourReopen').hidden=true;
+  document.getElementById('tourKicker').textContent='Visite guidée · '+(i+1)+' sur '+TOUR.length;
+  document.getElementById('tourTitle').textContent=step.t;
+  document.getElementById('tourBody').textContent=step.b;
+  var tn=document.getElementById('tourNext');tn.textContent=step.next;tn.classList.toggle('finish',i===TOUR.length-1);
+  document.getElementById('tourDots').innerHTML=TOUR.map(function(_,d){return '<i class="'+(d===i?'on':'')+'"></i>';}).join('');
+  box.hidden=false;box.classList.toggle('tour-top',i>=2&&i<=4);
+  tourClearHi();
+  setTimeout(function(){
+    var el=tourEl(step.target);if(!el||el.offsetHeight<10)el=tourEl('.wa-wrap')||tourEl('.shell');
+    if(el){el.classList.add('tour-highlight');
+      if(!el.closest('.tabbar')&&!el.classList.contains('nav-cta'))el.scrollIntoView({behavior:'smooth',block:'center'});}
+  },60);
+}
+function tourDismiss(){
+  window.__tourIdx=-1;tourClearHi();
+  document.getElementById('tour').hidden=true;
+  document.getElementById('tourReopen').hidden=false;
+  try{sessionStorage.setItem('bh-tour-dismissed','1');}catch(e){}
+}
+function tourEvent(kind){
+  if(kind==='enquiry'){tourFlags.enquiry=true;
+    if(window.__tourIdx>=0&&window.__tourIdx<3)setTimeout(function(){if(window.__tourIdx>=0&&window.__tourIdx<3)tourShow(3);},1200);}
+  if(kind==='booked'){tourFlags.booked=true;
+    if(tourFlags.waitingSlot&&window.__tourIdx===3){tourFlags.waitingSlot=false;
+      setTimeout(function(){if(window.__tourIdx===3)tourShow(4);},1200);}}
+}
+document.getElementById('tourSkip').onclick=tourDismiss;
+document.getElementById('tourX').onclick=tourDismiss;
+document.getElementById('tourReopen').onclick=function(){tourShow(0);};
+document.getElementById('tourNext').onclick=function(){
+  var i=window.__tourIdx;
+  if(i===0){tourShow(1);var c=tourEl('.cards');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});}
+  else if(i===1){tourShow(2);showTab('chat');}
+  else if(i===2){if(tourFlags.enquiry){tourShow(3);}else{autoPlay();
+    document.getElementById('tourBody').textContent='Regardez l’assistant qualifier la demande… l’étape suivante apparaît toute seule quand la demande est enregistrée.';
+    document.getElementById('tourNext').textContent='En attente…';}}
+  else if(i===3){if(tourFlags.booked){tourShow(4);}else{tourFlags.waitingSlot=true;
+    var sg=tourEl('.slot-grid');tourClearHi();if(sg){sg.classList.add('tour-highlight');sg.scrollIntoView({behavior:'smooth',block:'center'});}
+    document.getElementById('tourBody').textContent='Touchez maintenant un créneau dans la conversation pour bloquer le rendez-vous — ce guide continue dès qu’il est réservé.';
+    document.getElementById('tourNext').textContent='Choisissez un créneau ↑';}}
+  else if(i===4){showTab('crm');tourShow(5);}
+  else if(i===5){showTab('ads');tourShow(6);}
+  else if(i===6){window.location.href=FINISH_URL;}
+};
+window.addEventListener('scroll',function(){
+  if(window.__tourIdx===0&&window.scrollY>320)tourShow(1);
+},{passive:true});
+(function(){
+  var dismissed=false;
+  try{dismissed=sessionStorage.getItem('bh-tour-dismissed')==='1';}catch(e){}
+  if(dismissed){document.getElementById('tourReopen').hidden=false;}
+  else{setTimeout(function(){if(window.__tourIdx===-1)tourShow(0);},700);}
+})();
+
+/* Brand upgrade: reveal, counters, stage animation, notifications */
+(function(){var io=('IntersectionObserver' in window)?new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});},{threshold:.12}):null;
+document.querySelectorAll('.reveal').forEach(function(el){if(io)io.observe(el);else el.classList.add('in');});})();
+var roiDone=false;
+function animateROI(){if(roiDone)return;roiDone=true;
+ document.querySelectorAll('#roiBox .fbar i').forEach(function(b,i){setTimeout(function(){b.style.width=b.getAttribute('data-w')+'%';},i*180);});
+ document.querySelectorAll('#roiBox .fnum').forEach(function(n,i){var target=+n.getAttribute('data-count'),t0=null;
+  function tick(ts){if(!t0)t0=ts;var p=Math.min((ts-t0)/1200,1);n.textContent=Math.round(target*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(tick);}
+  setTimeout(function(){requestAnimationFrame(tick);},i*180);});}
+function syncStageTrack(){document.querySelectorAll('#stageTrack .st').forEach(function(el,i){el.classList.toggle('done',stage>=i+1);});}
+var __renderBoard=renderBoard;renderBoard=function(){__renderBoard();syncStageTrack();
+ var hot=document.querySelector('#board .lead.hot');if(hot)hot.classList.add('moving');if(stage>=3)revealFinish(false);};
+function watchLeadMove(){stage=0;renderBoard();[1,2,3].forEach(function(s,i){setTimeout(function(){stage=s;renderBoard();
+ if(s===3){ownerAlert('📅 Créneau bloqué — demande démo','Demande passée Nouveau → Qualifié → Réservé');revealFinish(true);}},650*(i+1));});}
+var __showTab=showTab;showTab=function(id){__showTab(id);if(id==='ads')setTimeout(animateROI,250);
+ if(id==='crm')syncStageTrack();};
+function notify(icon,title,detail){ownerAlert(icon+' '+title,detail);if(navigator.vibrate)navigator.vibrate(35);}
+
+renderBoard();var fd=document.getElementById('f-date');if(fd)fd.min=new Date().toISOString().slice(0,10);
+</script></body></html>
