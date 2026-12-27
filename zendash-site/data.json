@@ -1,0 +1,665 @@
+{
+  "channels": [
+    {
+      "name": "Email (aaj)",
+      "sent": 8
+    },
+    {
+      "name": "Instagram DM (aaj)",
+      "sent": 27
+    },
+    {
+      "name": "WhatsApp (aaj)",
+      "sent": 19
+    },
+    {
+      "name": "Facebook DM (aaj)",
+      "sent": 0
+    }
+  ],
+  "closes": {
+    "done": 0,
+    "target": 12,
+    "deadline": "15 Jan 2027"
+  },
+  "dailyTargetNew": 80,
+  "followUpsDue": [
+    {
+      "date": "28 Dec",
+      "count": 5
+    },
+    {
+      "date": "29 Dec",
+      "count": 17
+    },
+    {
+      "date": "30 Dec",
+      "count": 13
+    },
+    {
+      "date": "31 Dec",
+      "count": 8
+    }
+  ],
+  "nextActions": [
+    "Aaj 27 Dec: NEW 21, follow-ups 33, close 0/12, demo 0. Altahany HOT seen no reply, kal 3:30 PM IST nudge. Glowing Girl warm demo slot confirm. India Ads-verified 16 call leads Cold Call tab me. ZTD-010 Reel live, ZTD-011 kal 8 AM.",
+    "Kal 28 Dec: IG Cafe Tsuki + Greece 4 pehle bhejo (429 limit), outreach slot 3:30 PM, Reels approval 5 PM.",
+    "Glowderma 29 Dec reply wait, usse pehle message nahi."
+  ],
+  "pipeline": [
+    {
+      "stage": "Aaj NEW outreach",
+      "count": 21
+    },
+    {
+      "stage": "Aaj follow-ups",
+      "count": 33
+    },
+    {
+      "stage": "HOT/warm reply",
+      "count": 3
+    },
+    {
+      "stage": "Demo booked",
+      "count": 0
+    },
+    {
+      "stage": "Closed",
+      "count": 0
+    }
+  ],
+  "regions": [
+    {
+      "name": "UAE (aaj NEW)",
+      "leads": 13
+    },
+    {
+      "name": "France (aaj NEW)",
+      "leads": 6
+    },
+    {
+      "name": "Greece (aaj, IG limit blocked)",
+      "leads": 0
+    },
+    {
+      "name": "India cold call leads",
+      "leads": 16
+    },
+    {
+      "name": "Facebook USA/UK (aaj)",
+      "leads": 0
+    }
+  ],
+  "replies": {
+    "auto": 10,
+    "bouncedAddresses": 9,
+    "demosBooked": 0,
+    "human": 9,
+    "optOuts": 1
+  },
+  "replyTeam": {
+    "interval": "Every 15 minutes",
+    "lastCheck": "27 Dec 6:56 PM IST",
+    "status": "Altahany HOT seen no reply, Glowing Girl warm, Glowderma management review 29 Dec wait, Lucia team reply, Mangal think. Close 0/12 demo 0."
+  },
+  "today": {
+    "label": "27 Dec",
+    "newOutreach": 21,
+    "followUps": 33,
+    "note": "27 Dec: France email NEW 4, France IG NEW 2, UAE WhatsApp Group A+B+C NEW 13 user-sent (last 3: 77 Sides, Suiteable, Quadspire 4:47 PM). IG 429 limit: Cafe Tsuki + Greece 4 retry 28 Dec. Reel approval 5 PM ZTD-010/ZTD-011. BestHealth follow-up email sent 27 Dec (33-sec video attached). WhatsApp follow-ups +6 user-sent ~5PM: Yahvat Yaari, Altahany, BIBI AURA, Glowing Girl, Rewind, Wisaal. Glowderma wait 29Dec unchanged."
+  },
+  "tomorrow": {
+    "label": "28 Dec TARGET 80 msgs + 20 calls",
+    "newOutreach": 80,
+    "france": 20,
+    "greece": 15,
+    "uae": 30,
+    "facebook": 15,
+    "indiaCalls": 20,
+    "totalTouches": 100,
+    "followUpsSeparate": 0
+  },
+  "totals": {
+    "emailsSent": 8,
+    "touches": 54,
+    "uniqueLeads": 21,
+    "note": "27 Dec aaj ka data: NEW 21 + follow-ups 33 = 54 touches. Email aaj 8, IG DM aaj 27, WhatsApp aaj 19. Purane cumulative numbers hata diye."
+  },
+  "updated": "27 Dec 2026, 7:18 PM IST",
+  "todos": [
+    {
+      "id": "altahany-nudge-28dec",
+      "title": "Altahany HOT nudge — kal 28 Dec 3:30 PM IST",
+      "detail": "Meet message seen, reply nahi. Kal 3:30 PM IST (UAE 2 PM) short nudge, demo slot lock karo.",
+      "due": "28 Dec 2026, 3:30 PM IST",
+      "priority": "high",
+      "status": "pending",
+      "done": false
+    },
+    {
+      "id": "glowing-girl-demo-confirm",
+      "title": "Glowing Girl Spa demo slot reply confirm karo",
+      "detail": "Human reply aaya tha, demo slot message bheja tha ya nahi confirm karo, duplicate mat bhejo.",
+      "due": "27 Dec 2026 night",
+      "priority": "high",
+      "status": "pending",
+      "done": false
+    },
+    {
+      "id": "diksha-outreach-confirm",
+      "title": "Diksha Caterer WhatsApp tap bheja? Confirm karo",
+      "detail": "Preview live hai real website photos ke saath, Hinglish video attached message ready tha.",
+      "due": "27 Dec 2026 night",
+      "priority": "medium",
+      "status": "pending",
+      "done": false
+    },
+    {
+      "id": "closing-pivot-27dec",
+      "title": "Closing pivot: demo-first, 2 slot, pilot entry — Patidar talk + pehle 3 cold call",
+      "detail": "File: closing-pivot-27dec-night.md. Patidar talk + Ads-verified cold calls (Upscale/Dont Worry/Bhavani first) sirf demo slot ke liye. Glowderma 29 Dec wait.",
+      "due": "27 Dec 2026 night",
+      "priority": "high",
+      "status": "pending",
+      "done": false
+    },
+    {
+      "id": "fr-gr-ig-blocked-27dec",
+      "title": "28 Dec: IG Cafe Tsuki + Greece 4 bhejo (daily limit 429)",
+      "done": false
+    },
+    {
+      "id": "india-cold-call-top20-27dec",
+      "title": "Cold calls Ads-verified 16 — ZenDash updated, call start karo",
+      "detail": "27 Dec Meta Ads Library ACTIVE verified 16 hot leads (37 screened, padding nahi). Call first: Upscale Architects, Dont Worry Events, Bhavani Projects, Mayas Thane, Hair Crown. Automation none found publicly, call pe confirm karo.",
+      "due": "27 Dec 2026, subah sheet ke baad",
+      "priority": "high",
+      "status": "pending"
+    },
+    {
+      "id": "patidar-automation-call-27dec",
+      "title": "Patidar automation call — aaj 27 Dec",
+      "detail": "Rakesh Patidar se CRM+AI automation setup par baat, website free included. Owner ne website deal mana kiya, reason nahi bataya.",
+      "due": "27 Dec 2026",
+      "priority": "high",
+      "status": "pending"
+    },
+    {
+      "id": "happy-soft-followup-28dec",
+      "title": "Happy Event Planner soft follow-up — 28 Dec (neutral, HOT nahi)",
+      "detail": "Corrected status neutral hai. Aaj pressure nahi, 28 Dec soft follow-up bhejo agar demo slot reply na aaye. Price demo ke baad hi.",
+      "due": "28 Dec 2026",
+      "priority": "medium",
+      "status": "pending"
+    },
+    {
+      "id": "besthealth-sniper-video-en",
+      "title": "BestHealth English sniper video — 28 Dec bhejo (reply na aaye to)",
+      "detail": "33s English video ready (besthealth-sniper-video-en.mp4), closing plan me implemented. 27 Dec demo reply na aaye to 28 Dec WhatsApp tap + attach video, email marketing team ko bhi. Direct attach pehle, Drive link sirf block/fail ho tab. Interest reply aaye to pehle bhi bhej sakte hain.",
+      "due": "28 Dec 2026",
+      "priority": "high",
+      "status": "pending"
+    },
+    {
+      "id": "followup-holds-confirm-27dec",
+      "title": "Follow-up holds confirm karo — Victoria/Xotic/Akhtar/Oskar/Penta",
+      "detail": "In 5 ke purane WhatsApp taps bheje the ya nahi, slot se pehle confirm karo taaki duplicate na jaye.",
+      "due": "27 Dec 2026, 3:30 PM IST se pehle",
+      "priority": "high",
+      "status": "pending"
+    },
+    {
+      "id": "uae-groupa-d3-30dec",
+      "title": "30 Dec: UAE Group A Day-3 follow-up (RDefine/NOA/Palm Spa/Lux Aeterna/ZELL)",
+      "detail": "Pehle apna WhatsApp replies check karo, decline/reply wale ko follow-up mat bhejo. Approval-gated.",
+      "due": "30 Dec 2026",
+      "priority": "medium",
+      "status": "pending"
+    },
+    {
+      "id": "uae-groupb-d3-30dec",
+      "title": "30 Dec: UAE Group B Day-3 follow-up (Laser One/BellaPharma/Mehfill/Dubai Housing/Perfect Legacy)",
+      "detail": "Pehle apna WhatsApp replies check karo, decline/reply wale ko follow-up mat bhejo. Approval-gated.",
+      "due": "30 Dec 2026",
+      "priority": "medium",
+      "status": "pending"
+    },
+    {
+      "id": "uae-groupc-d3-30dec",
+      "title": "30 Dec: UAE Group C Day-3 follow-up (77 Sides/Suiteable/Quadspire)",
+      "detail": "Pehle apna WhatsApp replies check karo, decline/reply wale ko follow-up mat bhejo. Approval-gated.",
+      "due": "30 Dec 2026",
+      "priority": "medium",
+      "status": "pending"
+    }
+  ],
+  "notifications": [
+    {
+      "id": "altahany-27dec-hot",
+      "source": "WhatsApp",
+      "lead": "Altahany Wedding",
+      "time": "27 Dec 2026, 6:21 PM IST",
+      "level": "hot",
+      "summary": "Call manga, Meet message seen, reply wait. Nudge kal 3:30 PM IST.",
+      "unread": true
+    },
+    {
+      "id": "glowinggirl-27dec-warm",
+      "source": "WhatsApp",
+      "lead": "Glowing Girl Spa",
+      "time": "27 Dec 2026, 5:04 PM IST",
+      "level": "warm",
+      "summary": "Human Arabic/English reply: home services in Abu Dhabi, how can I help you today. Warm demo-pending, D7 generic follow-up cancelled.",
+      "unread": true
+    },
+    {
+      "id": "glowderma-27dec-warm",
+      "source": "WhatsApp",
+      "lead": "Glowderma Medical Center",
+      "time": "27 Dec 2:45 PM IST",
+      "level": "warm",
+      "summary": "Human reply: sharing proposal with team and management, follow-up set 30 Dec",
+      "unread": true
+    },
+    {
+      "id": "lucia-27dec-warm",
+      "source": "WhatsApp",
+      "lead": "Lucia Clinic",
+      "time": "27 Dec 11:01 AM IST",
+      "level": "warm",
+      "summary": "Team online, asked how they can assist. Reply with preview + 10-min demo ask ready.",
+      "unread": true
+    },
+    {
+      "id": "mangalvivah-26dec-warm-c",
+      "source": "Instagram",
+      "lead": "Mangal Vivah Knot",
+      "time": "26 Dec 2026, 11:48 PM IST",
+      "level": "warm",
+      "unread": true,
+      "summary": "Said they will think about it and let us know after demo explanation. Replied in-thread offering Sunday demo times."
+    },
+    {
+      "id": "mangalvivah-26dec-warm-b",
+      "source": "Instagram",
+      "lead": "Mangal Vivah Knot",
+      "time": "26 Dec 2026, 10:59 PM IST",
+      "level": "warm",
+      "summary": "Asked what exactly the demo will show; replied with short 3-step explanation and Sunday 11 AM or 5 PM demo choice, awaiting reply",
+      "unread": true
+    },
+    {
+      "id": "sustraia-26dec-declined",
+      "source": "Instagram",
+      "lead": "restaurant Sustraia",
+      "time": "26 Dec 2026, 10:46 PM IST",
+      "level": "declined",
+      "unread": false,
+      "summary": "Declined politely in French after the lunch-service demo offer. Suppressed, no further follow-ups."
+    },
+    {
+      "id": "mangalvivah-26dec-warm",
+      "source": "Instagram",
+      "lead": "Mangal Vivah Knot",
+      "time": "26 Dec 2026, 10:55 PM IST",
+      "level": "warm",
+      "unread": true,
+      "summary": "Asked about requirements and event dates. Replied clarifying our offer and proposed a free demo tomorrow at 11 AM or 5 PM IST."
+    },
+    {
+      "id": "happy-26dec-hot",
+      "source": "WhatsApp",
+      "lead": "Happy Event Planner",
+      "time": "26 Dec 2026, 10:48 PM IST",
+      "level": "warm",
+      "summary": "Corrected NEUTRAL, HOT nahi. Yes reply ke baad demo slot bheja gaya, reply wait. Soft follow-up 28 Dec, price demo ke baad hi.",
+      "unread": false
+    },
+    {
+      "id": "yahvat-26dec-warm",
+      "source": "WhatsApp",
+      "lead": "Yahvat Yaari",
+      "time": "25 Dec 2026, 2:38 PM IST",
+      "level": "warm",
+      "summary": "Human reply: Hi sir how can i assit you - pitch reply pending, user tap",
+      "unread": true
+    },
+    {
+      "id": "sustraia-26dec-warm",
+      "source": "Instagram",
+      "lead": "restaurant Sustraia",
+      "time": "26 Dec 2026, 10:21 PM IST",
+      "level": "warm",
+      "unread": true,
+      "summary": "France lead replied on Instagram: open lunch only. Replied in French with free lunch-service mockup offer and proposed Mon/Tue 3 PM France time demo."
+    },
+    {
+      "id": "yana-26dec-declined",
+      "source": "WhatsApp",
+      "lead": "Yana Celebrations",
+      "time": "26 Dec 2026, 5:17 PM IST",
+      "level": "declined",
+      "summary": "Declined — not interested, response time sorted hai. Suppressed, dobara follow-up nahi.",
+      "unread": false
+    },
+    {
+      "id": "besthealth-26dec-warm",
+      "source": "WhatsApp",
+      "lead": "BestHealth Medical Center",
+      "time": "26 Dec 2026, 4:43 PM IST",
+      "level": "warm",
+      "summary": "Warm reply — marketing team ko details bhejne ko kaha. Preview + demo slots (aaj 7:00 PM GST / kal 11:00 AM GST) email ho gaya, reply ka wait.",
+      "unread": true
+    },
+    {
+      "id": "sasha-26dec-declined",
+      "source": "WhatsApp",
+      "lead": "Sasha Aesthetic Clinic",
+      "time": "26 Dec 2026, 3:38 PM IST",
+      "level": "declined",
+      "summary": "Declined — demo/meeting nahi chahiye. Suppressed, dobara follow-up nahi.",
+      "unread": false
+    }
+  ],
+  "notificationsUnread": 10,
+  "coldCallLeads": [
+    {
+      "id": "ads27-01",
+      "name": "Upscale Architects",
+      "category": "Architect",
+      "city": "Gurugram, Delhi NCR",
+      "phone": "+917419111126",
+      "whatsapp": "+917419111126",
+      "insta": "upscale.architects",
+      "score": 9,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 2104407400158031 | Luxury home ad, DM DESIGN | https://business.facebook.com/ads/library/?id=2104407400158031",
+      "gap": "DM/manual consultation, no chatbot found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (Luxury home ad, DM DESIGN). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-02",
+      "name": "Don't Worry Events",
+      "category": "Wedding Planner",
+      "city": "Varanasi",
+      "phone": "+917007142647",
+      "whatsapp": "+917007142647",
+      "insta": "dontworryeventspvt.ltd",
+      "score": 9,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 26022106734053919 | WhatsApp CTA wedding decor ad | https://business.facebook.com/ads/library/?id=26022106734053919",
+      "gap": "Phone/DM manual, no booking system found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (WhatsApp CTA wedding decor ad). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-03",
+      "name": "Bhavani Projects",
+      "category": "Real Estate",
+      "city": "Hubballi",
+      "phone": "+918852888616",
+      "whatsapp": "+918852888616",
+      "insta": "bhavaniprojects",
+      "score": 9,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 1156327397195402 | Real estate award ad Dec 22 | https://business.facebook.com/ads/library/?id=1156327397195402",
+      "gap": "Manual call/WhatsApp site visit, no automation found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (Real estate award ad Dec 22). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-04",
+      "name": "Mayas Salon & Academy",
+      "category": "Salon",
+      "city": "Thane",
+      "phone": "+917715068245",
+      "whatsapp": "+917715068245",
+      "insta": "mayassalonacademy",
+      "score": 8,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 1342735991315065 | Colour/highlights ad Dec 19 | https://business.facebook.com/ads/library/?id=1342735991315065",
+      "gap": "Phone-only booking, no website/booking system found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (Colour/highlights ad Dec 19). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-05",
+      "name": "Hair Crown Luxury Unisex Salon",
+      "category": "Salon",
+      "city": "Vikaspuri, Delhi",
+      "phone": "+919899100093",
+      "whatsapp": "+919899100093",
+      "insta": "haircrownsalon",
+      "score": 8,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 1239410634849295 | WhatsApp combo offers from 2999 | https://business.facebook.com/ads/library/?id=1239410634849295",
+      "gap": "DM/call booking manual, no own booking system found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (WhatsApp combo offers from 2999). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-06",
+      "name": "Panjwani Architects",
+      "category": "Architect",
+      "city": "Dehradun",
+      "phone": "+919557466655",
+      "whatsapp": "+919557466655",
+      "insta": "panjwaniarchitects",
+      "score": 8,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 1339855598182570 | Building design ad | https://business.facebook.com/ads/library/?id=1339855598182570",
+      "gap": "Call/email manual, no chatbot found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (Building design ad). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-07",
+      "name": "The Newspace Architects",
+      "category": "Architect",
+      "city": "Madurai",
+      "phone": "+917373995905",
+      "whatsapp": "+917373995905",
+      "insta": "thenewspace_architects",
+      "score": 8,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 3005383616508730 | Dream-home ad Dec 25 | https://business.facebook.com/ads/library/?id=3005383616508730",
+      "gap": "Phone consultation, no booking system found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (Dream-home ad Dec 25). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-08",
+      "name": "The Mark Decor",
+      "category": "Interior Designer",
+      "city": "Kolkata",
+      "phone": "+919830321221",
+      "whatsapp": "+919830321221",
+      "insta": "themarkdecor",
+      "score": 8,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 1617161809356099 | Interior/decor ad | https://business.facebook.com/ads/library/?id=1617161809356099",
+      "gap": "Manual WhatsApp/phone, no chatbot/calendar found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (Interior/decor ad). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-09",
+      "name": "F5 Weddings",
+      "category": "Wedding Planner",
+      "city": "Mumbai",
+      "phone": "+919967837722",
+      "whatsapp": "+919967837722",
+      "insta": "f5weddings",
+      "score": 8,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 4474592299536243 | Haldi decor/wedding planning ad | https://business.facebook.com/ads/library/?id=4474592299536243",
+      "gap": "Phone/email manual, no booking system found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (Haldi decor/wedding planning ad). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-10",
+      "name": "Indya Tales",
+      "category": "Restaurant",
+      "city": "Borivali, Mumbai",
+      "phone": "+918657106111",
+      "whatsapp": "+918657106111",
+      "insta": "indyatales",
+      "score": 8,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 1767058764763981 | New restaurant ad Dec 7 | https://business.facebook.com/ads/library/?id=1767058764763981",
+      "gap": "Phone-only reservations, no online booking found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (New restaurant ad Dec 7). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-11",
+      "name": "Dr Jain's Dental & Implant Clinic",
+      "category": "Dental Clinic",
+      "city": "Janakpuri, Delhi",
+      "phone": "+918527105550",
+      "whatsapp": "+918527105550",
+      "insta": "j.rohit786",
+      "score": 7,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 24150401407924093 | Flat 15% off treatments ad | https://business.facebook.com/ads/library/?id=24150401407924093",
+      "gap": "Call-only appointment, no website/booking found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (Flat 15% off treatments ad). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-12",
+      "name": "Goyal Dental Clinic",
+      "category": "Dental Clinic",
+      "city": "Rewa, MP",
+      "phone": "+919893670045",
+      "whatsapp": "+919893670045",
+      "insta": "",
+      "score": 7,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 1739216697411499 | Dental care ad, Call Now | https://business.facebook.com/ads/library/?id=1739216697411499",
+      "gap": "Manual call/WhatsApp, no own system found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (Dental care ad, Call Now). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-13",
+      "name": "MK Tiffin Service",
+      "category": "Tiffin",
+      "city": "Ludhiana",
+      "phone": "+917888747308",
+      "whatsapp": "+917888747308",
+      "insta": "ludhianamktiffinservice",
+      "score": 7,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 1118207724447046 | WhatsApp tiffin from 90 | https://business.facebook.com/ads/library/?id=1118207724447046",
+      "gap": "Manual WhatsApp location flow; Zomato ordering exists, pitch subscription | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (WhatsApp tiffin from 90). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-14",
+      "name": "RasoiRoot",
+      "category": "Tiffin",
+      "city": "Kanpur",
+      "phone": "+919125315248",
+      "whatsapp": "+919125315248",
+      "insta": "rasoiroot",
+      "score": 7,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 1446295627138968 | Call-now tiffin ad | https://business.facebook.com/ads/library/?id=1446295627138968",
+      "gap": "Phone ordering manual, no chatbot found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (Call-now tiffin ad). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-15",
+      "name": "Jalso 9 Restaurant & Banquet",
+      "category": "Restaurant/Banquet",
+      "city": "Mehmdavad, Gujarat",
+      "phone": "+919824000994",
+      "whatsapp": "+919824000994",
+      "insta": "jalso_9",
+      "score": 7,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 1200314962658912 | Restaurant & banquet ad | https://business.facebook.com/ads/library/?id=1200314962658912",
+      "gap": "Phone-only, no online booking found | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (Restaurant & banquet ad). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    },
+    {
+      "id": "ads27-16",
+      "name": "Rajpara Skin & Cosmetic Clinic",
+      "category": "Skin Clinic",
+      "city": "Ahmedabad",
+      "phone": "+917043121555",
+      "whatsapp": "+917043121555",
+      "insta": "rajparaskin",
+      "score": 6,
+      "adHook": "Meta Ads Library ACTIVE verified 27 Dec | Library ID 2014171192744397 | WhatsApp laser hair reduction ad | https://business.facebook.com/ads/library/?id=2014171192744397",
+      "gap": "Weak web, phone booking, no chatbot found; qualify reviews | Automation status: none found publicly, confirm on call first question.",
+      "opener": "Sir/Ma'am, aapka Meta ad dekha (WhatsApp laser hair reduction ad). Ad se enquiry aati hogi, raat/busy time reply late hota hai kya? 30 second dunga, phir aap decide kar lena.",
+      "status": "pending",
+      "date": "2026-12-27"
+    }
+  ],
+  "monthlyTarget": {
+    "outreachDone": 119,
+    "outreachTarget": 1500,
+    "clientsDone": 0,
+    "clientsTarget": 12,
+    "label": "30 days"
+  },
+  "todayChannels": [
+    {
+      "name": "Email",
+      "sent": 8
+    },
+    {
+      "name": "Instagram DM",
+      "sent": 27
+    },
+    {
+      "name": "WhatsApp",
+      "sent": 19
+    },
+    {
+      "name": "Facebook DM",
+      "sent": 0
+    }
+  ],
+  "reels": [
+    {
+      "id": "ZTD-010",
+      "status": "LIVE 27 Dec 5:50 PM IST",
+      "url": "https://www.instagram.com/reel/Dhc6s5fs1Tx/"
+    },
+    {
+      "id": "ZTD-009",
+      "status": "LIVE 27 Dec 8:00 AM IST",
+      "url": "https://www.instagram.com/reel/Dhb23xCPeCY/"
+    },
+    {
+      "id": "ZTD-011",
+      "status": "Approved, 28 Dec 8:00 AM IST publish"
+    }
+  ],
+  "hotLeads": [
+    {
+      "lead": "Altahany Wedding",
+      "level": "HOT",
+      "summary": "Call manga, WhatsApp call no answer, Meet message seen, reply wait. Nudge kal 3:30 PM IST."
+    },
+    {
+      "lead": "Glowing Girl Spa",
+      "level": "warm",
+      "summary": "Human reply aaya, demo slot reply bhejna/confirm karna hai."
+    },
+    {
+      "lead": "Glowderma",
+      "level": "warm",
+      "summary": "Management review, 29 Dec reply promised, wait karo."
+    }
+  ]
+}
