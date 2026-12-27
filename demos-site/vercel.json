@@ -1,6 +1,26 @@
-{"cleanUrls":true,"trailingSlash":false,"redirects":[
-{"source":"/crm-video.mp4","destination":"https://zentechdev-demos-23oy40fkr-dheeraj-689b.vercel.app/crm-video.mp4","permanent":false},
-{"source":"/crm-video-en.mp4","destination":"https://zentechdev-demos-23oy40fkr-dheeraj-689b.vercel.app/crm-video-en.mp4","permanent":false},
-{"source":"/demo-festal-events/img/:file","destination":"https://zentechdev-demos-23oy40fkr-dheeraj-689b.vercel.app/demo-festal-events/img/:file","permanent":false},
-{"source":"/festal-events-website/img/:file","destination":"https://zentechdev-demos-23oy40fkr-dheeraj-689b.vercel.app/festal-events-website/img/:file","permanent":false}
-]}
+{
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/crm-video.mp4",
+      "destination": "https://drive.google.com/uc?id=1__QeE7flTrw9g0lyaDlQL126proP_3aX&export=download",
+      "permanent": false
+    },
+    {
+      "source": "/crm-video-en.mp4",
+      "destination": "https://drive.google.com/uc?id=10gaVvgC4NW13L9snEowoE8vO86Vt41aN&export=download",
+      "permanent": false
+    },
+    {
+      "source": "/demo-festal-events/img/:file",
+      "destination": "https://zentechdev-demos-23oy40fkr-dheeraj-689b.vercel.app/demo-festal-events/img/:file",
+      "permanent": false
+    },
+    {
+      "source": "/festal-events-website/img/:file",
+      "destination": "https://zentechdev-demos-23oy40fkr-dheeraj-689b.vercel.app/festal-events-website/img/:file",
+      "permanent": false
+    }
+  ]
+}
